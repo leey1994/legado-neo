@@ -30,7 +30,8 @@
             android:background="@drawable/bg_iconbtn"
             android:contentDescription="@string/action_search"
             android:padding="@dimen/space_2"
-            android:src="@drawable/ic_tab_discover" />
+            android:src="@drawable/ic_search"
+            android:tint="@color/neo_on_surface" />
 
         <ImageButton
             android:id="@+id/btn_more"
@@ -40,7 +41,8 @@
             android:background="@drawable/bg_iconbtn"
             android:contentDescription="@string/action_more"
             android:padding="@dimen/space_2"
-            android:src="@drawable/ic_tab_subs" />
+            android:src="@drawable/ic_more"
+            android:tint="@color/neo_on_surface" />
     </LinearLayout>
 
     <HorizontalScrollView

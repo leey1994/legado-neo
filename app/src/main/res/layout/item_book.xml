@@ -33,14 +33,24 @@
         android:maxLines="1"
         android:text="@string/shelf_all_books" />
 
+    <TextView
+        android:id="@+id/book_chapter"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/neo_on_surface_variant"
+        android:textSize="10.5sp" />
+
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/book_progress"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="5dp"
         android:max="100"
         app:indicatorColor="@color/neo_primary"
         app:trackColor="@color/neo_surface_sunken"
         app:trackCornerRadius="2dp"
-        app:trackThickness="3dp" />
+        app:trackThickness="2.5dp" />
 </LinearLayout>
