@@ -42,7 +42,7 @@
     <!-- 弹层主题：透明背景 + 无标题 + 贴底 -->
     <style name="Theme.Neo.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Widget.Neo.BottomSheet</item>
-        <item name="android:windowDimAmount">0.42</item>
+        <item name="android:backgroundDimAmount">0.42</item>
         <item name="android:backgroundDimEnabled">true</item>
     </style>
 
