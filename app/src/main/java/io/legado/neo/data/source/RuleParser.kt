@@ -10,8 +10,8 @@ import org.jsoup.nodes.TextNode
  * Legado 风格规则的本地实现（覆盖真实书源里最常用的一层）。
  * 详细语法说明见 docs/39-rule-json-and-composition.md。
  *
- * 2026-12 起支持 `@js:` 后缀与 `{{ }}` 插值（见 docs/52）；两者都需在外面把 Env 传进来，
- * 不传就是空环境，旧的调用方式仍然能编过。
+ * 支持：CSS / JSON 路径 / `&&` / `||` / `##` / `@textNodes` / `@all`，
+ * `@js:` 脚本（见 docs/52）、`{{ }}` 插值、`@put:{key:"规则"}` / `@get:{key}` 变量（见 docs/53）。
  */
 object RuleParser {
 
@@ -33,6 +33,21 @@ object RuleParser {
     fun value(root: Any, rule: String, env: JsRuntime.Env): String {
         val trimmed = rule.trim()
         if (trimmed.isEmpty()) return ""
+
+        // @put 先存变量再返回空；@get 直接读变量（如 {{@get:{token}}}）
+        if (trimmed.startsWith("@get")) {
+            val key = braceBody(trimmed)
+            return if (key.isEmpty()) "" else VarStore.get(env.sourceUrl, key)
+        }
+        if (trimmed.startsWith("@put")) {
+            val body = braceBody(trimmed)
+            val key = body.substringBefore(':', "").trim().trim('"').trim('\'')
+            if (key.isNotEmpty()) {
+                val expr = unquote(body.substringAfter(':', "").trim())
+                if (expr.isNotEmpty()) VarStore.put(env.sourceUrl, key, value(root, expr, env))
+            }
+            return ""
+        }
 
         // @js: 可能是整条规则，也可能是最后一层变换（class.list@tag.a@text@js:result.trim()）
         val jsAt = trimmed.indexOf("@js:")
@@ -80,6 +95,24 @@ object RuleParser {
 
     fun query(root: Element, rule: String): List<Element> =
         queryAny(root, rule).filterIsInstance<Element>()
+
+    private fun braceBody(rule: String): String {
+        val open = rule.indexOf('{')
+        val close = rule.lastIndexOf('}')
+        if (open < 0 || close <= open) return ""
+        return rule.substring(open + 1, close).trim()
+    }
+
+    private fun unquote(raw: String): String {
+        if (raw.length >= 2) {
+            val first = raw.first()
+            val last = raw.last()
+            if ((first == '"' && last == '"') || (first == '\'' && last == '\'')) {
+                return raw.substring(1, raw.length - 1)
+            }
+        }
+        return raw
+    }
 
     private fun valueOne(root: Any, rule: String): String {
         val parts = segments(rule)
