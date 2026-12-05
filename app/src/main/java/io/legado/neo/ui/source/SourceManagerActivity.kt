@@ -1,6 +1,8 @@
 package io.legado.neo.ui.source
 
+import android.os.Bundle
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -8,21 +10,22 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import io.legado.neo.R
 import io.legado.neo.data.NeoApp
 import io.legado.neo.data.SourceEntity
 import io.legado.neo.data.source.SourceJson
-import io.legado.neo.data.source.toEntity
+import io.legado.neo.data.toEntity
 import io.legado.neo.databinding.ActivitySourceManagerBinding
 import kotlinx.coroutines.launch
 
 /** 书源管理：列表 + 粘贴 JSON 导入。 */
-class SourceManagerActivity : androidx.appcompat.app.AppCompatActivity() {
+class SourceManagerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySourceManagerBinding
 
-    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySourceManagerBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -86,9 +89,9 @@ class SourceManagerActivity : androidx.appcompat.app.AppCompatActivity() {
 
         row.addView(View(this).apply {
             setBackgroundColor(getColor(R.color.neo_surface_sunken))
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
-                topMargin = dp(14)
-            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
+            ).apply { topMargin = dp(14) }
         })
 
         return row
@@ -122,7 +125,7 @@ class SourceManagerActivity : androidx.appcompat.app.AppCompatActivity() {
 
         val input = EditText(this).apply {
             hint = "{\n  \"bookSourceName\": \"我的书源\",\n  \"bookSourceUrl\": \"https://example.com\",\n  \"searchUrl\": \"/search?key={{key}}\",\n  \"ruleSearch\": { \"bookList\": \"class.book-list@tag.li\" }\n}"
-            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            gravity = Gravity.TOP or Gravity.START
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 8
             maxLines = 12

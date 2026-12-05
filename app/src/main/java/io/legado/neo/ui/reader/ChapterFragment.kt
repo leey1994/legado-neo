@@ -12,7 +12,7 @@ import io.legado.neo.R
 import io.legado.neo.data.NeoApp
 import io.legado.neo.data.source.SourceEngine
 import io.legado.neo.data.source.SourceRegistry
-import io.legado.neo.data.source.toSource
+import io.legado.neo.data.toSource
 import kotlinx.coroutines.launch
 
 /** 单章阅读页：库里有正文就直接用，没有则按章节 url 抓取并回填。 */

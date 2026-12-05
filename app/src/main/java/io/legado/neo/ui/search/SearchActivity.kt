@@ -12,10 +12,9 @@ import io.legado.neo.R
 import io.legado.neo.data.BookEntity
 import io.legado.neo.data.ChapterEntity
 import io.legado.neo.data.NeoApp
-import io.legado.neo.data.SourceEntity
 import io.legado.neo.data.source.SearchHit
 import io.legado.neo.data.source.SourceEngine
-import io.legado.neo.data.source.toSource
+import io.legado.neo.data.toSource
 import io.legado.neo.databinding.ActivitySearchBinding
 import io.legado.neo.ui.source.SourceManagerActivity
 import kotlinx.coroutines.async
@@ -66,10 +65,10 @@ class SearchActivity : AppCompatActivity() {
     private fun refreshSourceLabel() {
         lifecycleScope.launch {
             val count = NeoApp.database(this@SearchActivity).sourceDao().enabled().size
-            if (binding.labelStatus.text.isNullOrBlank() || binding.labelStatus.text.startsWith("当前书源")) {
+            binding.btnSources.text = "书源 $count"
+            if (binding.labelStatus.text.isNullOrBlank() || binding.labelStatus.text.startsWith("已启用")) {
                 binding.labelStatus.text = "已启用 $count 个书源"
             }
-            binding.btnSources.text = "书源 $count"
         }
     }
 
@@ -110,9 +109,9 @@ class SearchActivity : AppCompatActivity() {
         binding.progress.visibility = View.VISIBLE
         lifecycleScope.launch {
             val database = NeoApp.database(this@SearchActivity)
-            val sourceEntity = database.sourceDao().enabled()
-                .firstOrNull { it.url == hit.sourceUrl }
-                ?: database.sourceDao().enabled().firstOrNull { it.name == hit.source }
+            val enabled = database.sourceDao().enabled()
+            val sourceEntity = enabled.firstOrNull { it.url == hit.sourceUrl }
+                ?: enabled.firstOrNull { it.name == hit.source }
             if (sourceEntity == null) {
                 binding.progress.visibility = View.GONE
                 toast("找不到书源：${hit.source}")
@@ -152,7 +151,6 @@ class SearchActivity : AppCompatActivity() {
                     )
                 }
             )
-            database.sourceDao().upsertAll(listOf(sourceEntity))
 
             binding.progress.visibility = View.GONE
             toast("已加入书架：${hit.title}（${toc.size} 章）")
