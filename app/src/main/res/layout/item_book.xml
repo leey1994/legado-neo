@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="@dimen/space_2"
+    android:layout_marginBottom="@dimen/gap_grid_v"
+    android:background="?attr/selectableItemBackground"
+    android:orientation="vertical">
+
+    <io.legado.neo.widget.BookCoverView
+        android:id="@+id/cover"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/book_title"
+        style="@style/Neo.Text.BodyStrong"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_2"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="书名" />
+
+    <TextView
+        android:id="@+id/book_meta"
+        style="@style/Neo.Text.Micro"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="作者 · 0%" />
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/book_progress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        app:indicatorColor="@color/neo_primary"
+        app:max="100"
+        app:trackColor="@color/neo_surface_sunken"
+        app:trackCornerRadius="2dp"
+        app:trackThickness="3dp" />
+</LinearLayout>
