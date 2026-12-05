@@ -23,7 +23,9 @@ import io.legado.neo.data.toEntity
 import io.legado.neo.data.toSource
 import io.legado.neo.databinding.ActivitySourceManagerBinding
 import io.legado.neo.widget.OptionSheet
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 书源管理：列表 + 启停开关 + 导入 + 测试 + 逐字段编辑 + 删除。 */
 class SourceManagerActivity : AppCompatActivity() {
@@ -50,7 +52,7 @@ class SourceManagerActivity : AppCompatActivity() {
         binding.sourceList.removeAllViews()
         if (list.isEmpty()) {
             binding.sourceList.addView(TextView(this).apply {
-                text = "还没有书源。点右上角「导入」，粘贴 Legado 书源 JSON 或直接给一个链接。"
+                text = "还没有书源。点右上角「导入」，已预填一份订阅地址，直接点导入即可。"
                 textSize = 13f
                 setTextColor(getColor(R.color.neo_on_surface_variant))
                 setPadding(0, dp(20), 0, 0)
@@ -327,7 +329,7 @@ class SourceManagerActivity : AppCompatActivity() {
             setPadding(padding, dp(8), padding, 0)
         }
         container.addView(TextView(this).apply {
-            text = "粘贴单个 JSON / JSON 数组，或直接填一个以 https 开头的链接（远程书源合集）。"
+            text = "已预填一份书源订阅。直接点「导入」就是拉整套；也可以换成你自己的链接或粘贴 JSON。"
             textSize = 12f
             setTextColor(getColor(R.color.neo_on_surface_variant))
         })
@@ -342,6 +344,8 @@ class SourceManagerActivity : AppCompatActivity() {
             setTextColor(getColor(R.color.neo_on_surface))
             setHintTextColor(getColor(R.color.neo_on_surface_variant))
             setPadding(0, dp(10), 0, dp(10))
+            setText(DEFAULT_SUBSCRIPTION)
+            setSelection(text.length)
         }
         container.addView(
             ScrollView(this).apply {
@@ -363,22 +367,36 @@ class SourceManagerActivity : AppCompatActivity() {
                     return@setPositiveButton
                 }
                 if (raw.startsWith("http://") || raw.startsWith("https://")) {
-                    toast("正在下载书源…")
+                    toast("正在下载书源，大合集可能要十几秒…")
                 }
                 lifecycleScope.launch {
-                    val loaded = runCatching { SourceImporter.load(raw) }.getOrNull()
-                    if (loaded == null) {
-                        toast("下载失败，检查链接或网络")
+                    // 下载 + 解析 + 入库全在 IO：大合集在主线程会把界面卡死
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val loaded = SourceImporter.load(raw)
+                            runCatching { SourceJson.parseDetailed(loaded) }
+                                .getOrElse { SourceJson.ParseResult(emptyList(), 0) }
+                                .also { parsed ->
+                                    if (parsed.sources.isNotEmpty()) {
+                                        NeoApp.database(this@SourceManagerActivity).sourceDao()
+                                            .upsertAll(parsed.sources.map { it.toEntity() })
+                                    }
+                                }
+                        }.getOrNull()
+                    }
+                    if (result == null) {
+                        toast("下载失败，检查链接或网络（有的站会拦 UA）")
                         return@launch
                     }
-                    val sources = SourceJson.parse(loaded)
-                    if (sources.isEmpty()) {
+                    if (result.sources.isEmpty()) {
                         toast("没有解析到有效书源")
                         return@launch
                     }
-                    NeoApp.database(this@SourceManagerActivity).sourceDao()
-                        .upsertAll(sources.map { it.toEntity() })
-                    toast("已导入 ${sources.size} 个书源")
+                    val dropped = result.dropped
+                    toast(
+                        "已导入 ${result.sources.size} 个书源" +
+                            if (dropped > 0) "\n跳过 $dropped 个（缺搜索列表规则，属发现类源）" else ""
+                    )
                 }
             }
             .show()
@@ -392,5 +410,7 @@ class SourceManagerActivity : AppCompatActivity() {
 
     companion object {
         private const val DEFAULT_TEST_KEYWORD = "斗破苍穹"
+        private const val DEFAULT_SUBSCRIPTION =
+            "https://shuyuan.mgz6.com/shuyuan/6da373443c31b1ac0fe2d6be1e2f9901.json"
     }
 }
