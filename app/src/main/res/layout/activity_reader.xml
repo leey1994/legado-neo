@@ -126,6 +126,15 @@
                 android:text="@string/reader_toc" />
 
             <TextView
+                android:id="@+id/btn_tts"
+                style="@style/Neo.Text.Micro"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/touch_min"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="@string/reader_tts" />
+
+            <TextView
                 android:id="@+id/btn_theme"
                 style="@style/Neo.Text.Micro"
                 android:layout_width="0dp"

@@ -22,7 +22,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** 搜索：多书源并发 → 去重合并 → 加书架（连同目录落库）。 */
+/** 搜索：多书源并发 → 去重合并 → 加书架（连同目录与简介落库）。 */
 class SearchActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySearchBinding
@@ -120,7 +120,10 @@ class SearchActivity : AppCompatActivity() {
 
             val source = sourceEntity.toSource()
             val toc = runCatching { engine.toc(source, hit.bookUrl) }.getOrDefault(emptyList())
+            val info = runCatching { engine.info(source, hit.bookUrl) }.getOrNull()
             val bookId = hit.bookUrl.hashCode().toLong() and 0xFFFFFFFFL
+            val intro = info?.intro?.takeIf { it.length >= 12 }
+                ?: "来自${hit.source}。目录已抓取 ${toc.size} 章，正文打开时按需加载。"
 
             database.bookDao().upsertAll(
                 listOf(
@@ -129,7 +132,7 @@ class SearchActivity : AppCompatActivity() {
                         title = hit.title,
                         author = hit.author.ifEmpty { "佚名" },
                         groupName = "未分组",
-                        intro = "来自${hit.source}。目录已抓取 ${toc.size} 章，正文打开时按需加载。",
+                        intro = intro,
                         startColor = colorFor(bookId),
                         endColor = colorFor(bookId + 3),
                         chapterCount = toc.size,

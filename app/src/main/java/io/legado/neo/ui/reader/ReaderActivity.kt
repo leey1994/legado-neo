@@ -2,24 +2,31 @@ package io.legado.neo.ui.reader
 
 import android.graphics.Color
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.MotionEvent
 import android.view.View
 import android.widget.SeekBar
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
 import io.legado.neo.R
 import io.legado.neo.data.ChapterEntity
 import io.legado.neo.data.NeoApp
+import io.legado.neo.data.source.SourceEngine
+import io.legado.neo.data.toSource
 import io.legado.neo.databinding.ActivityReaderBinding
 import io.legado.neo.widget.OptionSheet
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.abs
 
 /**
  * 阅读器壳：
  * - 左右 1/3 点击切章，中间 1/3 切控制层
  * - 章节正文、目录、进度全部来自 Room
+ * - 章内偏移与 TTS 朗读
  */
 class ReaderActivity : AppCompatActivity() {
 
@@ -27,6 +34,10 @@ class ReaderActivity : AppCompatActivity() {
     private var bookId: Long = 0L
     private var chapters: List<ChapterEntity> = emptyList()
     private var chromeVisible = true
+
+    private var tts: TextToSpeech? = null
+    private var speaking = false
+    private val engine = SourceEngine()
 
     private var downX = 0f
     private var downY = 0f
@@ -40,6 +51,7 @@ class ReaderActivity : AppCompatActivity() {
         bookId = intent.getLongExtra(EXTRA_BOOK_ID, 0L)
         val explicit = intent.getIntExtra(EXTRA_CHAPTER, -1)
         ReaderTheme.load(this)
+        initTts()
 
         binding.btnBack.setOnClickListener { finish() }
         binding.btnToc.setOnClickListener { showToc() }
@@ -52,6 +64,7 @@ class ReaderActivity : AppCompatActivity() {
         binding.btnSettings.setOnClickListener {
             ReaderSettingsSheet.show(this) { applyTypography() }
         }
+        binding.btnTts.setOnClickListener { toggleTts() }
         binding.seekProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser && progress != binding.pager.currentItem) {
@@ -97,17 +110,18 @@ class ReaderActivity : AppCompatActivity() {
             override fun onPageSelected(position: Int) {
                 updateChapterLabel(position)
                 binding.seekProgress.progress = position
-                saveProgress(position)
+                stopSpeaking()
+                saveState(position)
             }
         })
     }
 
-    private fun saveProgress(position: Int) {
+    private fun saveState(position: Int) {
         if (chapters.isEmpty()) return
         val percent = ((position + 1) * 100) / chapters.size
         lifecycleScope.launch {
             NeoApp.database(this@ReaderActivity).bookDao()
-                .updateProgress(bookId, position, percent, System.currentTimeMillis())
+                .updateReadingState(bookId, position, percent, 0, System.currentTimeMillis())
         }
     }
 
@@ -116,7 +130,7 @@ class ReaderActivity : AppCompatActivity() {
         binding.labelProgress.text = "${position + 1}/${chapters.size}"
     }
 
-    /** 背景变化：重设控制层配色，并重建页面让章节底色同步。 */
+    /** 背景变化：重设控制层配色，并让已创建的章节页直接换色，不重建。 */
     private fun applyTheme() {
         val theme = ReaderTheme.current
         binding.readerRoot.setBackgroundColor(Color.parseColor(theme.bg))
@@ -127,14 +141,14 @@ class ReaderActivity : AppCompatActivity() {
         binding.btnTocBottom.setTextColor(Color.parseColor(theme.muted))
         binding.btnTheme.setTextColor(Color.parseColor(theme.muted))
         binding.btnSettings.setTextColor(Color.parseColor(theme.muted))
+        binding.btnTts.setTextColor(Color.parseColor(theme.muted))
 
-        if (chapters.isEmpty()) return
-        val position = binding.pager.currentItem
-        binding.pager.adapter = ChapterPagerAdapter(this, bookId, chapters.size)
-        binding.pager.setCurrentItem(position, false)
+        supportFragmentManager.fragments.forEach { fragment ->
+            if (fragment is ChapterFragment) fragment.refreshStyle()
+        }
     }
 
-    /** 字号 / 行距变化：直接刷已创建的章节页，不重建。 */
+    /** 字号 / 行距变化：直接刷已创建的章节页。 */
     private fun applyTypography() {
         supportFragmentManager.fragments.forEach { fragment ->
             if (fragment is ChapterFragment) fragment.refreshStyle()
@@ -162,6 +176,115 @@ class ReaderActivity : AppCompatActivity() {
             binding.pager.setCurrentItem(position, true)
         }
     }
+
+    // ---- TTS ----
+
+    private fun initTts() {
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) configureTts()
+        }
+    }
+
+    private fun configureTts() {
+        val engine = tts ?: return
+        val result = engine.setLanguage(Locale.CHINA)
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            engine.setLanguage(Locale.US)
+        }
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId == LAST_SEGMENT) runOnUiThread { setSpeaking(false) }
+            }
+
+            override fun onError(utteranceId: String?) {
+                runOnUiThread { setSpeaking(false) }
+            }
+        })
+    }
+
+    private fun toggleTts() {
+        val engine = tts
+        if (engine == null) {
+            toast("语音引擎还在初始化，稍后再试")
+            return
+        }
+        if (speaking) {
+            stopSpeaking()
+            return
+        }
+
+        val index = binding.pager.currentItem
+        val source = chapters.getOrNull(index) ?: return
+        lifecycleScope.launch {
+            val database = NeoApp.database(this@ReaderActivity)
+            var text = source.content
+            if (text.isBlank() && source.url.isNotEmpty()) {
+                val book = database.bookDao().get(bookId)
+                val stored = book?.sourceName?.let { name ->
+                    database.sourceDao().enabled().firstOrNull { it.name == name }
+                }
+                val rule = stored?.toSource()
+                if (rule != null) {
+                    text = runCatching { engine@SourceEngine().content(rule, source.url) }
+                        .getOrDefault("")
+                    if (text.isNotBlank()) {
+                        database.chapterDao().updateContent(bookId, index, text)
+                        chapters = database.chapterDao().all(bookId)
+                    }
+                }
+            }
+            if (text.isBlank()) {
+                toast("本章还没有正文")
+                return@launch
+            }
+            speak(text)
+            setSpeaking(true)
+        }
+    }
+
+    /** Android TTS 单次输入有长度上限，按段排队播放，最后一段带专用 id 用于复位。 */
+    private fun speak(text: String) {
+        val engine = tts ?: return
+        val limit = TextToSpeech.getMaxSpeechInputLength() - 64
+        var start = 0
+        var first = true
+        while (start < text.length) {
+            val end = minOf(start + limit, text.length)
+            val isLast = end >= text.length
+            val queue = if (first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            engine.speak(text.substring(start, end), queue, null, if (isLast) LAST_SEGMENT else "seg-$start")
+            first = false
+            start = end
+        }
+    }
+
+    private fun stopSpeaking() {
+        if (!speaking) return
+        tts?.stop()
+        setSpeaking(false)
+    }
+
+    private fun setSpeaking(value: Boolean) {
+        speaking = value
+        if (!binding.btnTts.isAttachedToWindow) return
+        binding.btnTts.text = if (value) "停止" else getString(R.string.reader_tts)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stopSpeaking()
+    }
+
+    override fun onDestroy() {
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
+    }
+
+    // ---- 手势 ----
 
     private fun toggleChrome() {
         chromeVisible = !chromeVisible
@@ -217,8 +340,13 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
+    private fun toast(text: String) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+
     companion object {
         const val EXTRA_BOOK_ID = "bookId"
         const val EXTRA_CHAPTER = "chapter"
+        private const val LAST_SEGMENT = "seg-last"
     }
 }
