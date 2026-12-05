@@ -255,7 +255,7 @@ class BookDetailActivity : AppCompatActivity() {
                         normalized.contains(hit.title.replace(" ", ""))
                     sameName && hit.author.ifEmpty { "佚名" } == current.author
                 }
-                .distinctBy { hit.sourceUrl }
+                .distinctBy { it.sourceUrl }
 
             if (candidates.isEmpty()) {
                 restoreSourceButton()
