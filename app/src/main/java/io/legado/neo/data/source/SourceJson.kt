@@ -52,11 +52,12 @@ object SourceJson {
         val toc = obj(root, "ruleToc")
         val content = obj(root, "ruleContent")
         val info = obj(root, "ruleBookInfo")
+        val explore = obj(root, "ruleExplore")
 
         val listRule = str(search, "bookList")
-        val explore = str(root, "exploreUrl")
-        // 既没搜索列表、也没发现地址的源就是空壳，不入库；有发现的先收着，给发现页用
-        if (listRule.isEmpty() && explore.isEmpty()) return null
+        val exploreUrl = str(root, "exploreUrl")
+        // 既没搜索列表、也没发现地址的源就是空壳，不入库
+        if (listRule.isEmpty() && exploreUrl.isEmpty()) return null
 
         return BookSource(
             name = name,
@@ -78,7 +79,12 @@ object SourceJson {
                 .ifEmpty { obj(root, "header")?.toString().orEmpty() }
                 .ifEmpty { str(root, "headers") },
             group = str(root, "bookSourceGroup"),
-            exploreUrl = explore
+            exploreUrl = exploreUrl,
+            exploreListRule = str(explore, "bookList"),
+            exploreNameRule = str(explore, "name"),
+            exploreAuthorRule = str(explore, "author"),
+            exploreUrlRule = str(explore, "bookUrl"),
+            exploreCoverRule = str(explore, "coverUrl")
         )
     }
 

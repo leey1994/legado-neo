@@ -21,29 +21,48 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
             val url = buildSearchUrl(source, keyword, page) ?: return@withContext emptyList()
             val env = envOf(source, baseUrl = source.baseUrl, key = keyword, page = page)
             val fetched = fetch(url, source)
-            hits(source, fetched.root(), env)
+            hits(source = source, root = fetched.root(), env = env)
         }
 
     /**
      * 发现页：按书源自己的 `exploreUrl` 入口拉列表。
-     * 没有 `ruleExplore` 时回退用搜索列表规则解析（很多站两页结构一样，能蒙对一部分）。
+     * 优先用 `ruleExplore`（发现专用），缺失的字段逐个回退到搜索规则。
      */
     suspend fun explore(source: BookSource, entryUrl: String, page: Int = 1): List<SearchHit> =
         withContext(Dispatchers.IO) {
-            if (source.searchListRule.isEmpty()) return@withContext emptyList()
+            val listRule = source.exploreListRule.ifEmpty { source.searchListRule }
+            if (listRule.isEmpty()) return@withContext emptyList()
             val env = envOf(source, baseUrl = source.baseUrl, page = page)
             val url = JsRuntime.interpolate(entryUrl, env).replace("%s", page.toString())
             val fetched = fetch(url, source)
-            hits(source, fetched.root(), env)
+            hits(
+                source = source,
+                root = fetched.root(),
+                env = env,
+                listRule = listRule,
+                nameRule = source.exploreNameRule.ifEmpty { source.searchNameRule },
+                authorRule = source.exploreAuthorRule.ifEmpty { source.searchAuthorRule },
+                urlRule = source.exploreUrlRule.ifEmpty { source.searchUrlRule },
+                coverRule = source.exploreCoverRule.ifEmpty { source.searchCoverRule }
+            )
         }
 
-    private fun hits(source: BookSource, root: Any, env: JsRuntime.Env): List<SearchHit> =
-        RuleParser.queryAny(root, source.searchListRule).map { item ->
+    private fun hits(
+        source: BookSource,
+        root: Any,
+        env: JsRuntime.Env,
+        listRule: String = source.searchListRule,
+        nameRule: String = source.searchNameRule,
+        authorRule: String = source.searchAuthorRule,
+        urlRule: String = source.searchUrlRule,
+        coverRule: String = source.searchCoverRule
+    ): List<SearchHit> =
+        RuleParser.queryAny(root, listRule).map { item ->
             SearchHit(
-                title = RuleParser.value(item, source.searchNameRule, env).trim(),
-                author = RuleParser.value(item, source.searchAuthorRule, env).trim(),
-                bookUrl = resolve(source.baseUrl, RuleParser.value(item, source.searchUrlRule, env)),
-                cover = resolve(source.baseUrl, RuleParser.value(item, source.searchCoverRule, env)),
+                title = RuleParser.value(item, nameRule, env).trim(),
+                author = RuleParser.value(item, authorRule, env).trim(),
+                bookUrl = resolve(source.baseUrl, RuleParser.value(item, urlRule, env)),
+                cover = resolve(source.baseUrl, RuleParser.value(item, coverRule, env)),
                 source = source.name,
                 sourceUrl = source.baseUrl.trimEnd('/')
             )
