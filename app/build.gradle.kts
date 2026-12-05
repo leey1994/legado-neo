@@ -12,14 +12,28 @@ android {
         applicationId = "io.legado.neo"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0-alpha01"
+        versionCode = 3
+        versionName = "0.2.0-alpha02"
         resourceConfigurations += listOf("zh", "zh-rCN", "en")
         vectorDrawables.useSupportLibrary = true
     }
 
+    /** 自签：keystore 以 base64 放仓库，CI 解码后用 -PneoStoreFile 传入。 */
+    signingConfigs {
+        create("release") {
+            val storePath = providers.gradleProperty("neoStoreFile").orNull
+            if (storePath != null && file(storePath).exists()) {
+                storeFile = file(storePath)
+                storePassword = providers.gradleProperty("neoStorePassword").orNull
+                keyAlias = providers.gradleProperty("neoKeyAlias").orNull
+                keyPassword = providers.gradleProperty("neoKeyPassword").orNull
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

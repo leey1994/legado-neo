@@ -1,4 +1,4 @@
-name: Android Debug APK
+name: Android Debug + Release APK
 
 on:
   push:
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    name: assembleDebug
+    name: assembleDebugRelease
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -66,6 +66,13 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee build.log
 
+      # 自签 keystore 以 base64 存在仓库里，这里还原成文件交给 gradle
+      - name: Decode signing keystore
+        run: |
+          mkdir -p "$RUNNER_TEMP/signing"
+          base64 -d ci/keystore.b64 > "$RUNNER_TEMP/signing/release.jks"
+          ls -l "$RUNNER_TEMP/signing"
+
       # 依赖解析失败多为 runner 网络抖动，重试三次再判死
       - name: Build debug APK
         run: |
@@ -90,6 +97,30 @@ jobs:
           echo "build failed after 3 attempts"
           exit 1
 
+      - name: Build signed release APK
+        run: |
+          set -o pipefail
+          export PATH="/opt/gradle-8.9/bin:$PATH"
+          if [ -z "$ANDROID_HOME" ] && [ -d /usr/local/lib/android/sdk ]; then
+            export ANDROID_HOME=/usr/local/lib/android/sdk
+            export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          fi
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          ARGS="-PneoStoreFile=$RUNNER_TEMP/signing/release.jks -PneoStorePassword=legado-neo-2026 -PneoKeyAlias=legado -PneoKeyPassword=legado-neo-2026"
+          for attempt in 1 2 3; do
+            echo "::group::assembleRelease attempt $attempt"
+            if gradle :app:assembleRelease $ARGS --no-daemon --stacktrace 2>&1 | tee build.log; then
+              echo "::endgroup::"
+              echo "release ok on attempt $attempt"
+              exit 0
+            fi
+            echo "::endgroup::"
+            echo "attempt $attempt failed, waiting before retry"
+            sleep 20
+          done
+          echo "release build failed after 3 attempts"
+          exit 1
+
       - name: Collect APK
         run: |
           mkdir -p out
@@ -99,7 +130,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: legado-neo-debug-${{ github.sha }}
+          name: legado-neo-${{ github.sha }}
           path: out/*.apk
           if-no-files-found: error
           retention-days: 14
