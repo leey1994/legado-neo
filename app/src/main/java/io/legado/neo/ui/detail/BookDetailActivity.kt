@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import io.legado.neo.R
 import io.legado.neo.data.ChapterEntity
 import io.legado.neo.data.NeoApp
+import io.legado.neo.data.source.BookSource
 import io.legado.neo.data.source.SearchHit
 import io.legado.neo.data.source.SourceEngine
 import io.legado.neo.data.toSource
@@ -24,12 +25,13 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** 书籍详情：hero + 简介 + 目录前四章 + 真实换源。 */
+/** 书籍详情：hero + 简介 + 目录前四章 + 真实换源 + 整本缓存。 */
 class BookDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityBookDetailBinding
     private var book: Book? = null
     private val engine = SourceEngine()
+    private var caching = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,6 +40,7 @@ class BookDetailActivity : AppCompatActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
         binding.btnSource.setOnClickListener { searchOtherSources() }
+        binding.btnCache.setOnClickListener { toggleCacheAll() }
         load()
     }
 
@@ -71,6 +74,10 @@ class BookDetailActivity : AppCompatActivity() {
         binding.detailCover.bind(ui.title, ui.author, ui.startColor, ui.endColor, ui.coverUrl)
         binding.detailMeta.text = metaText(ui, offset, current)
         binding.btnSource.text = getString(R.string.detail_source)
+        if (!caching) {
+            binding.btnCache.text = "缓存全部章节"
+            binding.btnCache.isEnabled = true
+        }
 
         binding.btnRead.setOnClickListener { openReader(ui.lastChapter) }
         binding.btnRead.text = if (ui.lastChapter > 0) {
@@ -135,6 +142,65 @@ class BookDetailActivity : AppCompatActivity() {
                 .putExtra(ReaderActivity.EXTRA_BOOK_ID, current.id)
                 .putExtra(ReaderActivity.EXTRA_CHAPTER, chapter)
         )
+    }
+
+    // ---- 整本缓存 ----
+
+    /** 串行抓取尚未缓存的章，再次点击可中断。 */
+    private fun toggleCacheAll() {
+        if (caching) {
+            caching = false
+            binding.btnCache.text = "正在停止…"
+            return
+        }
+
+        val current = book ?: return
+        caching = true
+        binding.btnCache.text = "准备缓存…"
+
+        lifecycleScope.launch {
+            val database = NeoApp.database(this@BookDetailActivity)
+            val source: BookSource = database.sourceDao().enabled()
+                .firstOrNull { it.name == current.sourceName }?.toSource() ?: run {
+                caching = false
+                binding.btnCache.text = "缓存全部章节"
+                toast("找不到书源，无法缓存")
+                return@launch
+            }
+
+            val chapters = database.chapterDao().all(current.id)
+            val pending = chapters.filter { it.content.isBlank() && it.url.isNotEmpty() }
+            if (pending.isEmpty()) {
+                caching = false
+                binding.btnCache.text = "缓存全部章节"
+                toast("已全部缓存，无需重复")
+                return@launch
+            }
+
+            var done = 0
+            var failed = 0
+            for (chapter in pending) {
+                if (!caching) break
+                val text = runCatching { engine.content(source, chapter.url) }.getOrDefault("")
+                if (text.isNotBlank()) {
+                    database.chapterDao().updateContent(current.id, chapter.chapterIndex, text)
+                } else {
+                    failed++
+                }
+                done++
+                binding.btnCache.text = "缓存中 $done/${pending.size} · 点此停止"
+            }
+
+            val interrupted = caching
+            caching = false
+            binding.btnCache.text = "缓存全部章节"
+            val message = if (interrupted) {
+                "已缓存 $done/${pending.size} 章（手动停止）"
+            } else {
+                "缓存完成：$done 章，失败 $failed 章"
+            }
+            toast(message)
+        }
     }
 
     // ---- 换源 ----

@@ -15,12 +15,13 @@ import androidx.lifecycle.lifecycleScope
 import io.legado.neo.R
 import io.legado.neo.data.NeoApp
 import io.legado.neo.data.SourceEntity
+import io.legado.neo.data.source.SourceImporter
 import io.legado.neo.data.source.SourceJson
 import io.legado.neo.data.toEntity
 import io.legado.neo.databinding.ActivitySourceManagerBinding
 import kotlinx.coroutines.launch
 
-/** 书源管理：列表 + 粘贴 JSON 导入。 */
+/** 书源管理：列表 + JSON / URL 导入 + 长按删除。 */
 class SourceManagerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySourceManagerBinding
@@ -45,7 +46,7 @@ class SourceManagerActivity : AppCompatActivity() {
         binding.sourceList.removeAllViews()
         if (list.isEmpty()) {
             binding.sourceList.addView(TextView(this).apply {
-                text = "还没有书源。点右上角「导入」，粘贴 Legado 书源 JSON。"
+                text = "还没有书源。点右上角「导入」，粘贴 Legado 书源 JSON 或直接给一个链接。"
                 textSize = 13f
                 setTextColor(getColor(R.color.neo_on_surface_variant))
                 setPadding(0, dp(20), 0, 0)
@@ -100,7 +101,7 @@ class SourceManagerActivity : AppCompatActivity() {
     private fun confirmDelete(source: SourceEntity) {
         AlertDialog.Builder(this)
             .setTitle("删除书源")
-            .setMessage("${source.name}\n删除后需要通过 JSON 重新导入。")
+            .setMessage("${source.name}\n删除后需要重新导入。")
             .setNegativeButton("取消", null)
             .setPositiveButton("删除") { _, _ ->
                 lifecycleScope.launch {
@@ -118,13 +119,13 @@ class SourceManagerActivity : AppCompatActivity() {
             setPadding(padding, dp(8), padding, 0)
         }
         container.addView(TextView(this).apply {
-            text = "支持单个对象或数组，只读取 bookSourceName / bookSourceUrl / searchUrl / ruleSearch / ruleToc / ruleContent。"
+            text = "粘贴单个 JSON / JSON 数组，或直接填一个以 https 开头的链接（远程书源合集）。"
             textSize = 12f
             setTextColor(getColor(R.color.neo_on_surface_variant))
         })
 
         val input = EditText(this).apply {
-            hint = "{\n  \"bookSourceName\": \"我的书源\",\n  \"bookSourceUrl\": \"https://example.com\",\n  \"searchUrl\": \"/search?key={{key}}\",\n  \"ruleSearch\": { \"bookList\": \"class.book-list@tag.li\" }\n}"
+            hint = "https://example.com/sources.json"
             gravity = Gravity.TOP or Gravity.START
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 8
@@ -148,12 +149,25 @@ class SourceManagerActivity : AppCompatActivity() {
             .setView(container)
             .setNegativeButton("取消", null)
             .setPositiveButton("导入") { _, _ ->
-                val sources = SourceJson.parse(input.text?.toString().orEmpty())
-                if (sources.isEmpty()) {
-                    toast("没有解析到有效书源")
+                val raw = input.text?.toString().orEmpty().trim()
+                if (raw.isEmpty()) {
+                    toast("先粘贴 JSON 或链接")
                     return@setPositiveButton
                 }
+                if (raw.startsWith("http://") || raw.startsWith("https://")) {
+                    toast("正在下载书源…")
+                }
                 lifecycleScope.launch {
+                    val loaded = runCatching { SourceImporter.load(raw) }.getOrNull()
+                    if (loaded == null) {
+                        toast("下载失败，检查链接或网络")
+                        return@launch
+                    }
+                    val sources = SourceJson.parse(loaded)
+                    if (sources.isEmpty()) {
+                        toast("没有解析到有效书源")
+                        return@launch
+                    }
                     NeoApp.database(this@SourceManagerActivity).sourceDao()
                         .upsertAll(sources.map { it.toEntity() })
                     toast("已导入 ${sources.size} 个书源")
