@@ -21,6 +21,7 @@
 
         <item name="android:fontFamily">sans-serif</item>
         <item name="materialButtonStyle">@style/Widget.Neo.Button</item>
+        <item name="bottomSheetDialogTheme">@style/Theme.Neo.BottomSheet</item>
     </style>
 
     <style name="Widget.Neo.Button" parent="Widget.Material3.Button">
@@ -45,10 +46,12 @@
         <item name="android:backgroundDimEnabled">true</item>
     </style>
 
+    <!-- 高度上限在 OptionSheet 代码里按屏高 88% 计算，避免在 style 里写百分比 -->
     <style name="Widget.Neo.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
         <item name="shapeAppearance">@style/ShapeAppearance.Neo.Sheet</item>
         <item name="backgroundTint">@color/neo_surface</item>
-        <item name="android:maxHeight">88%</item>
+        <item name="behavior_hideable">true</item>
+        <item name="behavior_skipCollapsed">true</item>
     </style>
 
     <style name="ShapeAppearance.Neo.Sheet" parent="">
