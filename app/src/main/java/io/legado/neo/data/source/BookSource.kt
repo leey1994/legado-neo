@@ -22,7 +22,13 @@ data class BookSource(
     val header: String = "",
     val group: String = "",
     /** 发现页地址，格式如 `首页::https://x.com/list?page={{page}}`，换行多条。 */
-    val exploreUrl: String = ""
+    val exploreUrl: String = "",
+    /** 发现页专用规则（Legado 的 `ruleExplore`），为空时回退到搜索规则。 */
+    val exploreListRule: String = "",
+    val exploreNameRule: String = "",
+    val exploreAuthorRule: String = "",
+    val exploreUrlRule: String = "",
+    val exploreCoverRule: String = ""
 ) {
     fun headers(): Map<String, String> = parseHeaders(header)
 

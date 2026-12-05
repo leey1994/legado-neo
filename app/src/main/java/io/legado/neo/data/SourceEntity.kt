@@ -24,7 +24,12 @@ data class SourceEntity(
     val charset: String = "",
     val header: String = "",
     val enabled: Boolean = true,
-    val exploreUrl: String = ""
+    val exploreUrl: String = "",
+    val exploreListRule: String = "",
+    val exploreNameRule: String = "",
+    val exploreAuthorRule: String = "",
+    val exploreUrlRule: String = "",
+    val exploreCoverRule: String = ""
 )
 
 fun SourceEntity.toSource(): BookSource = BookSource(
@@ -45,7 +50,12 @@ fun SourceEntity.toSource(): BookSource = BookSource(
     charset = charset,
     header = header,
     group = groupName,
-    exploreUrl = exploreUrl
+    exploreUrl = exploreUrl,
+    exploreListRule = exploreListRule,
+    exploreNameRule = exploreNameRule,
+    exploreAuthorRule = exploreAuthorRule,
+    exploreUrlRule = exploreUrlRule,
+    exploreCoverRule = exploreCoverRule
 )
 
 fun BookSource.toEntity(enabled: Boolean = true): SourceEntity = SourceEntity(
@@ -67,5 +77,10 @@ fun BookSource.toEntity(enabled: Boolean = true): SourceEntity = SourceEntity(
     charset = charset,
     header = header,
     enabled = enabled,
-    exploreUrl = exploreUrl
+    exploreUrl = exploreUrl,
+    exploreListRule = exploreListRule,
+    exploreNameRule = exploreNameRule,
+    exploreAuthorRule = exploreAuthorRule,
+    exploreUrlRule = exploreUrlRule,
+    exploreCoverRule = exploreCoverRule
 )

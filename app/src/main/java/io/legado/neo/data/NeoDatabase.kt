@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [BookEntity::class, ChapterEntity::class, SourceEntity::class],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class NeoDatabase : RoomDatabase() {
