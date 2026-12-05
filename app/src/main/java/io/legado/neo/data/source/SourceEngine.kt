@@ -21,20 +21,33 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
             val url = buildSearchUrl(source, keyword, page) ?: return@withContext emptyList()
             val env = envOf(source, baseUrl = source.baseUrl, key = keyword, page = page)
             val fetched = fetch(url, source)
-            RuleParser.queryAny(fetched.root(), source.searchListRule).map { item ->
-                SearchHit(
-                    title = RuleParser.value(item, source.searchNameRule, env).trim(),
-                    author = RuleParser.value(item, source.searchAuthorRule, env).trim(),
-                    bookUrl = resolve(source.baseUrl, RuleParser.value(item, source.searchUrlRule, env)),
-                    cover = resolve(
-                        source.baseUrl,
-                        RuleParser.value(item, source.searchCoverRule, env)
-                    ),
-                    source = source.name,
-                    sourceUrl = source.baseUrl.trimEnd('/')
-                )
-            }.filter { it.title.isNotEmpty() && it.bookUrl.isNotEmpty() }
+            hits(source, fetched.root(), env)
         }
+
+    /**
+     * 发现页：按书源自己的 `exploreUrl` 入口拉列表。
+     * 没有 `ruleExplore` 时回退用搜索列表规则解析（很多站两页结构一样，能蒙对一部分）。
+     */
+    suspend fun explore(source: BookSource, entryUrl: String, page: Int = 1): List<SearchHit> =
+        withContext(Dispatchers.IO) {
+            if (source.searchListRule.isEmpty()) return@withContext emptyList()
+            val env = envOf(source, baseUrl = source.baseUrl, page = page)
+            val url = JsRuntime.interpolate(entryUrl, env).replace("%s", page.toString())
+            val fetched = fetch(url, source)
+            hits(source, fetched.root(), env)
+        }
+
+    private fun hits(source: BookSource, root: Any, env: JsRuntime.Env): List<SearchHit> =
+        RuleParser.queryAny(root, source.searchListRule).map { item ->
+            SearchHit(
+                title = RuleParser.value(item, source.searchNameRule, env).trim(),
+                author = RuleParser.value(item, source.searchAuthorRule, env).trim(),
+                bookUrl = resolve(source.baseUrl, RuleParser.value(item, source.searchUrlRule, env)),
+                cover = resolve(source.baseUrl, RuleParser.value(item, source.searchCoverRule, env)),
+                source = source.name,
+                sourceUrl = source.baseUrl.trimEnd('/')
+            )
+        }.filter { it.title.isNotEmpty() && it.bookUrl.isNotEmpty() }
 
     /** 详情页补简介 / 封面；没配规则或拓不到就返回 null，不阻断加书架。 */
     suspend fun info(source: BookSource, bookUrl: String): BookInfo? =
