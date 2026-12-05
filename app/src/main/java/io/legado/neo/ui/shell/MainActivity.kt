@@ -47,10 +47,13 @@ class MainActivity : AppCompatActivity() {
         val fm = supportFragmentManager
         val tx = fm.beginTransaction()
 
-        var target: Fragment? = fm.findFragmentByTag(tag)
-        if (target == null) {
+        val existing = fm.findFragmentByTag(tag)
+        val target: Fragment
+        if (existing == null) {
             target = if (tag == TAG_SHELF) ShelfFragment() else PlaceholderFragment.newInstance(title)
             tx.add(R.id.container, target, tag)
+        } else {
+            target = existing
         }
 
         for (fragment in fm.fragments) {

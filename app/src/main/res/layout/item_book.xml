@@ -21,7 +21,7 @@
         android:layout_marginTop="@dimen/space_2"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="书名" />
+        android:text="@string/shelf_all_books" />
 
     <TextView
         android:id="@+id/book_meta"
@@ -31,15 +31,15 @@
         android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="作者 · 0%" />
+        android:text="@string/shelf_all_books" />
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/book_progress"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
+        android:max="100"
         app:indicatorColor="@color/neo_primary"
-        app:max="100"
         app:trackColor="@color/neo_surface_sunken"
         app:trackCornerRadius="2dp"
         app:trackThickness="3dp" />
