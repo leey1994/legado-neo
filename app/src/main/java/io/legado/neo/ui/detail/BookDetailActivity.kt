@@ -17,6 +17,7 @@ import io.legado.neo.data.source.SourceEngine
 import io.legado.neo.data.toSource
 import io.legado.neo.databinding.ActivityBookDetailBinding
 import io.legado.neo.ui.reader.ReaderActivity
+import io.legado.neo.ui.reader.TocSheet
 import io.legado.neo.ui.shelf.Book
 import io.legado.neo.ui.shelf.toBook
 import io.legado.neo.widget.OptionSheet
@@ -25,7 +26,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** 书籍详情：hero + 简介 + 目录前四章 + 真实换源 + 整本缓存。 */
+/** 书籍详情：hero + 简介 + 目录前四章 + 完整目录 + 真实换源 + 整本缓存。 */
 class BookDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityBookDetailBinding
@@ -86,8 +87,26 @@ class BookDetailActivity : AppCompatActivity() {
             getString(R.string.detail_start_reading)
         }
 
+        binding.detailTocCount.setOnClickListener { showFullToc(ui) }
+
         binding.detailTocList.removeAllViews()
         toc.forEach { chapter -> binding.detailTocList.addView(chapterRow(chapter)) }
+    }
+
+    /** 完整目录弹层：详情页只列前四章，这里给全部。 */
+    private fun showFullToc(ui: Book) {
+        lifecycleScope.launch {
+            val chapters = NeoApp.database(this@BookDetailActivity).chapterDao().all(ui.id)
+            if (chapters.isEmpty()) {
+                toast("目录还是空的，试试「换源」重新抓取")
+                return@launch
+            }
+            TocSheet.show(
+                this@BookDetailActivity,
+                chapters.map { it.title },
+                ui.lastChapter
+            ) { index -> openReader(index) }
+        }
     }
 
     /** 有正文时给出“第 N/M 章 · 第 P/Q 段 · 已读 x%”，否之退化为章级进度。 */
