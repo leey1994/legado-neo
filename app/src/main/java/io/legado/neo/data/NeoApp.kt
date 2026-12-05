@@ -2,6 +2,7 @@ package io.legado.neo.data
 
 import android.app.Application
 import android.content.Context
+import io.legado.neo.data.source.CookieStore
 import io.legado.neo.data.source.SourceRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +13,8 @@ class NeoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CookieStore.init(this)
+
         val database = NeoDatabase.get(this)
         scope.launch {
             if (database.bookDao().count() == 0) {
