@@ -9,20 +9,36 @@ import com.google.gson.JsonParser
  */
 object SourceJson {
 
-    fun parse(raw: String): List<BookSource> {
+    /** 导入结果：能用的源，加上被丢弃的数量（给用户一个明白交代）。 */
+    data class ParseResult(val sources: List<BookSource>, val dropped: Int)
+
+    fun parse(raw: String): List<BookSource> = parseDetailed(raw).sources
+
+    fun parseDetailed(raw: String): ParseResult {
         val text = raw.trim()
-        if (text.isEmpty()) return emptyList()
+        if (text.isEmpty()) return ParseResult(emptyList(), 0)
         return try {
             when {
-                text.startsWith("[") -> JsonParser.parseString(text).asJsonArray
-                    .mapNotNull { fromObject(asObject(it)) }
+                text.startsWith("[") -> {
+                    val array = JsonParser.parseString(text).asJsonArray
+                    var dropped = 0
+                    val sources = array.mapNotNull {
+                        val source = fromObject(asObject(it))
+                        if (source == null) dropped++
+                        source
+                    }
+                    ParseResult(sources, dropped)
+                }
 
-                text.startsWith("{") -> listOfNotNull(fromObject(asObject(JsonParser.parseString(text))))
+                text.startsWith("{") -> {
+                    val source = fromObject(asObject(JsonParser.parseString(text)))
+                    ParseResult(listOfNotNull(source), if (source == null) 1 else 0)
+                }
 
-                else -> emptyList()
+                else -> ParseResult(emptyList(), 0)
             }
         } catch (e: Exception) {
-            emptyList()
+            ParseResult(emptyList(), 0)
         }
     }
 
@@ -38,6 +54,7 @@ object SourceJson {
         val info = obj(root, "ruleBookInfo")
 
         val listRule = str(search, "bookList")
+        // 没有搜索列表规则就没有搜索链路；发现页目前也只用搜索，因此先不入库
         if (listRule.isEmpty()) return null
 
         return BookSource(
