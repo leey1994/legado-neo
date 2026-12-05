@@ -27,7 +27,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** 书籍详情：hero + 简介 + 目录前四章 + 完整目录 + 真实换源（带候选章节数）+ 整本缓存。 */
+/** 书籍详情：hero + 简介 + 目录前四章 + 完整目录 + 真实换源（附候选章数）+ 整本缓存。 */
 class BookDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityBookDetailBinding
@@ -225,7 +225,7 @@ class BookDetailActivity : AppCompatActivity() {
 
     // ---- 换源 ----
 
-    /** 在所有已启用书源里搜同名书，列出可切换的源（附各源章数）。 */
+    /** 在所有已启用书源里搜同名书，列出可切换的源（附候选源章数）。 */
     private fun searchOtherSources() {
         val current = book ?: return
         binding.btnSource.isEnabled = false
@@ -242,7 +242,7 @@ class BookDetailActivity : AppCompatActivity() {
 
             val lists = coroutineScope {
                 sources.map { source ->
-                    async<List<SearchHit>> {
+                    async {
                         runCatching { engine.search(source, current.title) }.getOrDefault(emptyList())
                     }
                 }.awaitAll()
@@ -263,30 +263,30 @@ class BookDetailActivity : AppCompatActivity() {
                 return@launch
             }
 
-            // 搜到之后逐源拉一次目录，只取章数和末章标题：换源最怕选到个只有几章的残源
+            // 搜到之后逐个拉目录：只取章数和末章标题，换源最怕选到只有几章的残源
+            // 最多取 6 个候选串行查，单源 10 秒超时，保证结果按候选顺序出
             binding.btnSource.text = "查目录中…"
             val byUrl = sources.associateBy { it.baseUrl }
-            val pairs = coroutineScope {
-                candidates.map { hit ->
-                    async<Pair<SearchHit, String>> {
-                        val source = byUrl[hit.sourceUrl]
-                        val toc = if (source == null) {
-                            null
-                        } else {
-                            withTimeoutOrNull(15_000L) {
-                                runCatching { engine.toc(source, hit.bookUrl) }.getOrNull()
-                            }
-                        }
-                        val tail = when {
-                            toc.isNullOrEmpty() -> "目录抓取失败"
-                            else -> "共 ${toc.size} 章 · ${toc.last().title}"
-                        }
-                        hit to tail
+            val tails = ArrayList<String>()
+            for (hit in candidates.take(PROBE_LIMIT)) {
+                val src = byUrl[hit.sourceUrl]
+                val tail = if (src == null) {
+                    "目录抓取失败"
+                } else {
+                    val toc = runCatching {
+                        withTimeoutOrNull(10_000L) { engine.toc(src, hit.bookUrl) }
+                    }.getOrNull()
+                    if (toc.isNullOrEmpty()) {
+                        "目录抓取失败"
+                    } else {
+                        "共 ${toc.size} 章 · ${toc.getOrNull(toc.size - 1)?.title.orEmpty()}"
                     }
-                }.awaitAll()
+                }
+                tails += tail
             }
 
-            val items = pairs.map { (hit, tail) ->
+            val items = candidates.take(PROBE_LIMIT).mapIndexed { index, hit ->
+                val tail = tails.getOrNull(index).orEmpty()
                 OptionSheet.Item(
                     label = hit.source,
                     sub = "${hit.author} · ${hit.title} · $tail"
@@ -374,5 +374,8 @@ class BookDetailActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_BOOK_ID = "bookId"
+
+        /** 换源候选最多预查 6 个目录，再多也只是回到点进去再看。 */
+        private const val PROBE_LIMIT = 6
     }
 }
