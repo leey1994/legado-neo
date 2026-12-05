@@ -35,26 +35,27 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Ensure SDK packages
+      - name: Prepare toolchain
+        continue-on-error: true
         run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="sdkmanager"; fi
-          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
-          echo "platforms:"; ls "$ANDROID_HOME/platforms" || true
-          java -version
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+          set -x
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          ls "$ANDROID_HOME" 2>/dev/null || ls /usr/local/lib/android/sdk
+          curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          sudo unzip -q /tmp/gradle.zip -d /opt
+          echo "/opt/gradle-8.9/bin" >> "$GITHUB_PATH"
+          /opt/gradle-8.9/bin/gradle --version | head -5
 
       - name: Build debug APK
         run: |
           set -o pipefail
+          export PATH="/opt/gradle-8.9/bin:$PATH"
+          if [ -z "$ANDROID_HOME" ] && [ -d /usr/local/lib/android/sdk ]; then
+            export ANDROID_HOME=/usr/local/lib/android/sdk
+            export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          fi
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Collect APK
@@ -79,8 +80,10 @@ jobs:
           {
             echo "# run ${{ github.run_id }} commit ${{ github.sha }}"
             echo "# time $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "# java: $(java -version 2>&1 | head -1)"
+            echo "# sdk: $ANDROID_HOME = $(ls $ANDROID_HOME/platforms 2>/dev/null | tr '\n' ' ')"
             echo
-            tail -n 500 build.log 2>/dev/null || echo "build.log not found"
+            tail -n 600 build.log 2>/dev/null || echo "build.log not found"
           } > ci/last-build.log
           git config user.name "neo-ci"
           git config user.email "ci@legado-neo.local"
