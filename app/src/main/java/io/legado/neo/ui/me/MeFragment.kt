@@ -1,6 +1,7 @@
 package io.legado.neo.ui.me
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -8,22 +9,36 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import io.legado.neo.BuildConfig
 import io.legado.neo.R
+import io.legado.neo.data.Backup
 import io.legado.neo.data.NeoApp
 import io.legado.neo.databinding.FragmentMeBinding
 import io.legado.neo.ui.reader.ReaderSettingsSheet
 import io.legado.neo.ui.reader.ReaderTheme
 import io.legado.neo.ui.source.SourceManagerActivity
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** 我的：真实可用的设置入口。 */
 class MeFragment : Fragment() {
 
     private var _binding: FragmentMeBinding? = null
     private val binding get() = _binding!!
+
+    /** 系统文件选择器：导出不申请存储权限，落用户自己选的位置。 */
+    private val createDocument = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) writeBackup(uri) }
+
+    private val openDocument = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) readBackup(uri) }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -45,14 +60,64 @@ class MeFragment : Fragment() {
         addRow("书源管理", "导入、查看与删除书源") {
             startActivity(Intent(ctx, SourceManagerActivity::class.java))
         }
+        addRow("导出备份", "书源 + 书架 + 目录 → JSON") { createDocument.launch(backupName()) }
+        addRow("恢复备份", "从 JSON 覆盖导入，正文按需重抓") {
+            openDocument.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+        }
         addRow("清理正文缓存", "已抓取的章节正文") { clearContentCache() }
         addRow("关于", "开源阅读器 UI 重构版本") { toast("Legado Neo ${BuildConfig.VERSION_NAME}") }
+    }
+
+    private fun backupName(): String {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+        return "legado-neo-$stamp.json"
+    }
+
+    private fun writeBackup(uri: Uri) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = context ?: return@launch
+            val json = runCatching { Backup.export(NeoApp.database(ctx)) }.getOrNull()
+            if (json == null) {
+                toast("导出失败：读库出错")
+                return@launch
+            }
+            val written = runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(json.toByteArray(Charsets.UTF_8))
+                } != null
+            }.getOrDefault(false)
+            toast(
+                if (written) "已导出 ${json.length} 字符" else "写入失败，换个位置再试"
+            )
+        }
+    }
+
+    private fun readBackup(uri: Uri) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = context ?: return@launch
+            val text = runCatching {
+                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            if (text.isNullOrBlank()) {
+                toast("读取失败或文件为空")
+                return@launch
+            }
+            val result = runCatching { Backup.import(NeoApp.database(ctx), text) }
+            result.fold(
+                onSuccess = { counts ->
+                    toast("已恢复：${counts.books} 本 / ${counts.chapters} 章 / ${counts.sources} 个书源")
+                },
+                onFailure = { error ->
+                    toast("不是有效的备份：${error.message ?: "解析失败"}")
+                }
+            )
+        }
     }
 
     private fun showReaderSettings() {
         ReaderTheme.load(requireContext())
         ReaderSettingsSheet.show(requireContext()) {
-            toast("已应用字号 ${ReaderTheme.fontSizeSp}sp") 
+            toast("已应用字号 ${ReaderTheme.fontSizeSp}sp")
         }
     }
 
