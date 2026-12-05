@@ -47,6 +47,18 @@ jobs:
           echo "/opt/gradle-8.9/bin" >> "$GITHUB_PATH"
           /opt/gradle-8.9/bin/gradle --version | head -5
 
+      # 规则解析器等纯 JVM 逻辑先跑单测，失败即停在 CI，不必等 APK
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          export PATH="/opt/gradle-8.9/bin:$PATH"
+          if [ -z "$ANDROID_HOME" ] && [ -d /usr/local/lib/android/sdk ]; then
+            export ANDROID_HOME=/usr/local/lib/android/sdk
+            export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          fi
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          gradle :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee build.log
+
       - name: Build debug APK
         run: |
           set -o pipefail

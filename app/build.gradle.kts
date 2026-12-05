@@ -45,6 +45,10 @@ android {
         getByName("main").res.srcDirs("src/main/res", "../android/design-system/res")
     }
 
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     packaging {
         resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/DEPENDENCIES")
     }
@@ -68,4 +72,9 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.jsoup)
     implementation(libs.coil)
+
+    testImplementation(libs.junit4)
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.okhttp)
+    testImplementation(libs.jsoup)
 }
