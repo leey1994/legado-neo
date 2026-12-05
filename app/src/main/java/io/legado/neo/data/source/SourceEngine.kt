@@ -1,11 +1,11 @@
 package io.legado.neo.data.source
 
+import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.Charset
@@ -17,8 +17,8 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
     suspend fun search(source: BookSource, keyword: String, page: Int = 1): List<SearchHit> =
         withContext(Dispatchers.IO) {
             val url = buildSearchUrl(source, keyword, page) ?: return@withContext emptyList()
-            val doc = fetch(url)
-            RuleParser.query(doc, source.searchListRule).map { item ->
+            val fetched = fetch(url)
+            RuleParser.queryAny(fetched.root(), source.searchListRule).map { item ->
                 SearchHit(
                     title = RuleParser.value(item, source.searchNameRule).trim(),
                     author = RuleParser.value(item, source.searchAuthorRule).trim(),
@@ -37,19 +37,21 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
                 return@withContext null
             }
             runCatching {
-                val doc = fetch(bookUrl)
+                val page = fetch(bookUrl)
+                val root = page.root()
                 val intro = if (source.infoIntroRule.isEmpty()) "" else
-                    RuleParser.value(doc, source.infoIntroRule).trim()
+                    RuleParser.value(root, source.infoIntroRule).trim()
                 val cover = if (source.infoCoverRule.isEmpty()) "" else
-                    resolve(source.baseUrl, RuleParser.value(doc, source.infoCoverRule))
+                    resolve(source.baseUrl, RuleParser.value(root, source.infoCoverRule))
                 if (intro.isEmpty() && cover.isEmpty()) null else BookInfo(intro, cover)
             }.getOrNull()
         }
 
     suspend fun toc(source: BookSource, bookUrl: String): List<ChapterDraft> =
         withContext(Dispatchers.IO) {
-            val doc = fetch(bookUrl)
-            RuleParser.query(doc, source.tocListRule).map { item ->
+            val page = fetch(bookUrl)
+            val root = page.root()
+            RuleParser.queryAny(root, source.tocListRule).map { item ->
                 ChapterDraft(
                     title = RuleParser.value(item, source.tocTitleRule).trim().ifEmpty { "未命名章节" },
                     url = resolve(bookUrl, RuleParser.value(item, source.tocUrlRule))
@@ -59,9 +61,10 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
 
     suspend fun content(source: BookSource, chapterUrl: String): String =
         withContext(Dispatchers.IO) {
-            val doc = fetch(chapterUrl)
-            val raw = RuleParser.value(doc, source.contentRule)
-            toPlainText(raw.ifEmpty { doc.body()?.html().orEmpty() })
+            val page = fetch(chapterUrl)
+            val raw = RuleParser.value(page.root(), source.contentRule)
+            val html = raw.ifEmpty { page.doc?.body()?.html().orEmpty() }
+            toPlainText(html)
         }
 
     /**
@@ -93,26 +96,34 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
         return builder.toString()
     }
 
-    private fun fetch(url: String): Document {
+    private fun fetch(url: String): Page {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", UA)
-            .header("Accept", "text/html,application/xhtml+xml")
+            .header("Accept", "text/html,application/xhtml+xml,application/json")
             .get()
             .build()
 
-        try {
+        val (bytes, contentType) = try {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw SourceException("HTTP ${response.code} · $url")
-                val bytes = response.body?.bytes() ?: ByteArray(0)
-                val text = decode(bytes, response.header("Content-Type").orEmpty())
-                return Jsoup.parse(text, url)
+                val body = response.body?.bytes() ?: ByteArray(0)
+                body to response.header("Content-Type").orEmpty()
             }
         } catch (e: SourceException) {
             throw e
         } catch (e: Exception) {
             throw SourceException("请求失败 · $url", e)
         }
+
+        val text = decode(bytes, contentType)
+        val head = text.trimStart()
+        val looksJson = contentType.contains("json", true) || head.startsWith("{") || head.startsWith("[")
+        if (looksJson) {
+            val parsed = runCatching { JsonParser.parseString(text) }.getOrNull()
+            if (parsed != null) return Page(null, parsed)
+        }
+        return Page(Jsoup.parse(text, url), null)
     }
 
     /** 先信 header，无法判断时用替换符密度启发式识别 GBK。 */
