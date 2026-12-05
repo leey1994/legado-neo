@@ -1,5 +1,6 @@
 package io.legado.neo.data.source
 
+import com.google.gson.JsonParser
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,6 +19,21 @@ class RuleParserTest {
     """.trimIndent()
 
     private val doc = Jsoup.parse(html, "https://example.com")
+
+    private val json = JsonParser.parseString(
+        """
+        {
+          "code": 0,
+          "data": {
+            "list": [
+              {"name": "雾锁长街", "author": "沈砚", "url": "/book/1", "cover": "https://img/1.jpg"},
+              {"name": "星陨纪年", "author": "白露行舟", "url": "/book/2", "cover": "https://img/2.jpg"}
+            ],
+            "total": 2
+          }
+        }
+        """.trimIndent()
+    )
 
     @Test
     fun listRuleSelectsAllItems() {
@@ -64,5 +80,72 @@ class RuleParserTest {
     fun attrRuleReadsAttribute() {
         val first = RuleParser.query(doc, "class.book-list@tag.li").first()
         assertEquals("/book/1", RuleParser.value(first, "tag.a@attr(href)"))
+    }
+
+    @Test
+    fun textNodesKeepsInlineSplits() {
+        val node = Jsoup.parse("<div id='t'>前<span>中</span>后</div>")
+        assertEquals("前中后", RuleParser.value(node, "id.t@textNodes"))
+    }
+
+    @Test
+    fun allRuleKeepsOuterTag() {
+        val node = Jsoup.parse("<div id='t'><p>甲</p></div>")
+        assertTrue(RuleParser.value(node, "id.t@all").contains("<p>甲</p>"))
+    }
+
+    @Test
+    fun fallbackRuleUsesSecondWhenFirstEmpty() {
+        val first = RuleParser.query(doc, "class.book-list@tag.li").first()
+        assertEquals("雾锁长街", RuleParser.value(first, "class.nothing@text||class.book-name@text"))
+    }
+
+    @Test
+    fun mergeRuleCollectsBothParts() {
+        val first = RuleParser.query(doc, "class.book-list@tag.li").first()
+        val merged = RuleParser.value(first, "class.book-name@text&&class.author@text")
+        assertTrue(merged.contains("雾锁长街"))
+        assertTrue(merged.contains("沈砚"))
+    }
+
+    @Test
+    fun jsonPathReadsNestedField() {
+        assertEquals("雾锁长街", RuleParser.value(json, "$.data.list[0].name"))
+        assertEquals("2", RuleParser.value(json, "$.data.total"))
+    }
+
+    @Test
+    fun jsonStarSelectsAllItems() {
+        val items = RuleParser.queryAny(json, "$.data.list[*]")
+        assertEquals(2, items.size)
+        assertEquals("星陨纪年", RuleParser.value(items[1], "name"))
+    }
+
+    @Test
+    fun jsonFieldOverArrayAutoExpands() {
+        val names = RuleParser.queryAny(json, "$.data.list.name")
+        assertEquals(2, names.size)
+        assertEquals("沈砚", RuleParser.value(names[0], "text"))
+    }
+
+    @Test
+    fun jsonRecursiveSearchFindsField() {
+        assertEquals("星陨纪年", RuleParser.value(json, "$..name[1]"))
+    }
+
+    @Test
+    fun jsonPrefixWorksAsSegment() {
+        assertEquals("/book/1", RuleParser.value(json, "json:$.data.list[0].url"))
+    }
+
+    @Test
+    fun jsonHtmlTerminalReturnsRawJson() {
+        val raw = RuleParser.value(json, "$.data.list[0]@all")
+        assertTrue(raw.contains("\"name\""))
+    }
+
+    @Test
+    fun unsupportedXpathReturnsEmpty() {
+        assertEquals("", RuleParser.value(doc, "xpath://div[@id='content']"))
     }
 }
