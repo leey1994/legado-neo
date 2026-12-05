@@ -1,5 +1,5 @@
-# run 47537110054 commit 4e8bf7d47e038bb363333aea48b56698838249d7
-# time 2026-12-05T15:37:07Z
+# run 47537638394 commit 2d0eace5fb23fd12e14e894784e4c6be98177d24
+# time 2026-12-05T15:42:44Z
 
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
@@ -13,16 +13,16 @@ Daemon will be stopped at the end of the build
 > Task :app:mergeDebugResources
 > Task :app:generateDebugBuildConfig
 > Task :app:parseDebugLocalResources
-> Task :app:mapDebugSourceSetPaths
 > Task :app:checkDebugAarMetadata
 > Task :app:dataBindingGenBaseClassesDebug
+> Task :app:mapDebugSourceSetPaths
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
-> Task :app:processDebugManifestForPackage
-> Task :app:javaPreCompileDebug
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebug
+> Task :app:processDebugManifestForPackage
 > Task :app:javaPreCompileDebugUnitTest
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
@@ -31,9 +31,6 @@ Daemon will be stopped at the end of the build
 e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/ui/detail/BookDetailActivity.kt:258:18 Cannot infer type for this parameter. Please specify it explicitly.
 e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/ui/detail/BookDetailActivity.kt:258:29 Cannot infer type for this parameter. Please specify it explicitly.
 e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/ui/detail/BookDetailActivity.kt:258:31 Unresolved reference 'hit'.
-e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/ui/detail/BookDetailActivity.kt:268:33 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/ui/detail/BookDetailActivity.kt:268:45 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/ui/detail/BookDetailActivity.kt:268:50 Unresolved reference 'url'.
 
 FAILURE: Build failed with an exception.
 
