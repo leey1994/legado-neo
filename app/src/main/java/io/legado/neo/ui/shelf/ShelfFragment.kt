@@ -1,5 +1,6 @@
 package io.legado.neo.ui.shelf
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -11,6 +12,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.ChipGroup
 import io.legado.neo.R
+import io.legado.neo.ui.detail.BookDetailActivity
 import io.legado.neo.widget.OptionSheet
 
 class ShelfFragment : Fragment() {
@@ -21,7 +23,7 @@ class ShelfFragment : Fragment() {
     private lateinit var groups: ChipGroup
 
     private val adapter = BookAdapter(
-        onClick = { book -> toast(getString(R.string.opt_continue_reading) + " " + book.title) },
+        onClick = { book -> openDetail(book) },
         onLongClick = { book -> showBookSheet(book) }
     )
 
@@ -74,24 +76,33 @@ class ShelfFragment : Fragment() {
         if (::books.isInitialized) books.scrollToPosition(0)
     }
 
+    private fun openDetail(book: Book) {
+        startActivity(
+            Intent(requireContext(), BookDetailActivity::class.java)
+                .putExtra(BookDetailActivity.EXTRA_BOOK_ID, book.id)
+        )
+    }
+
     private fun showBookSheet(book: Book) {
         val items = listOf(
-            OptionSheet.Item(getString(R.string.opt_continue_reading)),
-            OptionSheet.Item(getString(R.string.opt_book_detail)),
-            OptionSheet.Item(getString(R.string.opt_toc), sub = "共 12 章"),
-            OptionSheet.Item(getString(R.string.opt_update_toc)),
-            OptionSheet.Item(getString(R.string.opt_cache_all)),
-            OptionSheet.Item(getString(R.string.opt_remove), danger = true)
+            OptionSheet.Item(getString(R.string.opt_continue_reading)) { openDetail(book) },
+            OptionSheet.Item(getString(R.string.opt_book_detail)) { openDetail(book) },
+            OptionSheet.Item(getString(R.string.opt_toc), sub = getString(R.string.detail_toc_count_n, book.chapterCount)) {
+                openDetail(book)
+            },
+            OptionSheet.Item(getString(R.string.opt_update_toc)) { toast("已加入目录更新队列") },
+            OptionSheet.Item(getString(R.string.opt_cache_all)) { toast("已加入缓存队列") },
+            OptionSheet.Item(getString(R.string.opt_remove), danger = true) { toast("已移出书架（演示）") }
         )
         OptionSheet.show(requireContext(), book.title, book.author + " · " + book.progress + "%", items)
     }
 
     private fun showShelfMenu() {
         val items = listOf(
-            OptionSheet.Item(getString(R.string.group_manage)),
-            OptionSheet.Item(getString(R.string.action_sort)),
-            OptionSheet.Item("导入书架"),
-            OptionSheet.Item("查看日志")
+            OptionSheet.Item(getString(R.string.group_manage)) { toast("分组管理") },
+            OptionSheet.Item(getString(R.string.action_sort)) { toast("排序") },
+            OptionSheet.Item("导入书架") { toast("导入书架") },
+            OptionSheet.Item("查看日志") { toast("查看日志") }
         )
         OptionSheet.show(requireContext(), getString(R.string.action_more), null, items)
     }

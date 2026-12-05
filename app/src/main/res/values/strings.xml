@@ -23,6 +23,7 @@
     <string name="action_sort">排序</string>
     <string name="action_more">更多</string>
     <string name="action_search">搜索</string>
+    <string name="action_back">返回</string>
 
     <string name="cover_desc">%1$s，%2$s，进度 %3$d%%</string>
     <string name="reading_progress">%1$d%%</string>
@@ -36,4 +37,21 @@
     <string name="opt_update_toc">更新目录</string>
     <string name="opt_cache_all">缓存全部</string>
     <string name="opt_remove">移出书架</string>
+
+    <string name="detail_source">换源</string>
+    <string name="detail_intro">简介</string>
+    <string name="detail_toc">目录</string>
+    <string name="detail_toc_count">共 12 章</string>
+    <string name="detail_toc_count_n">共 %1$d 章</string>
+    <string name="detail_author">%1$s 著</string>
+    <string name="detail_meta">%1$d 章 · 已读 %2$d%%</string>
+
+    <string name="reader_prev">上一章</string>
+    <string name="reader_next">下一章</string>
+    <string name="reader_toc">目录</string>
+    <string name="reader_theme">背景</string>
+    <string name="reader_settings">设置</string>
+    <string name="reader_tts">朗读</string>
+    <string name="reader_more">更多</string>
+    <string name="reader_chapter_count">共 %1$d 章</string>
 </resources>
