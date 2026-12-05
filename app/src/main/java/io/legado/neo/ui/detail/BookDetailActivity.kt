@@ -25,8 +25,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** 书籍详情：hero + 简介 + 目录前四章 + 完整目录 + 真实换源 + 整本缓存。 */
+/** 书籍详情：hero + 简介 + 目录前四章 + 完整目录 + 真实换源（带候选章节数）+ 整本缓存。 */
 class BookDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityBookDetailBinding
@@ -224,7 +225,7 @@ class BookDetailActivity : AppCompatActivity() {
 
     // ---- 换源 ----
 
-    /** 在所有已启用书源里搜同名书，列出可切换的源。 */
+    /** 在所有已启用书源里搜同名书，列出可切换的源（附各源章数）。 */
     private fun searchOtherSources() {
         val current = book ?: return
         binding.btnSource.isEnabled = false
@@ -254,20 +255,45 @@ class BookDetailActivity : AppCompatActivity() {
                         normalized.contains(hit.title.replace(" ", ""))
                     sameName && hit.author.ifEmpty { "佚名" } == current.author
                 }
-                .distinctBy { it.sourceUrl }
+                .distinctBy { hit.sourceUrl }
 
-            restoreSourceButton()
             if (candidates.isEmpty()) {
+                restoreSourceButton()
                 toast("其他书源暂无此书")
                 return@launch
             }
 
-            val items = candidates.map { hit ->
+            // 搜到之后逐源拉一次目录，只取章数和末章标题：换源最怕选到个只有几章的残源
+            binding.btnSource.text = "查目录中…"
+            val byUrl = sources.associateBy { it.url }
+            val pairs = coroutineScope {
+                candidates.map { hit ->
+                    async {
+                        val source = byUrl[hit.sourceUrl]
+                        val toc = if (source == null) {
+                            null
+                        } else {
+                            withTimeoutOrNull(15_000L) {
+                                runCatching { engine.toc(source, hit.bookUrl) }.getOrNull()
+                            }
+                        }
+                        hit to toc
+                    }
+                }.awaitAll()
+            }
+
+            val items = pairs.map { (hit, toc) ->
+                val tail = when {
+                    toc.isNullOrEmpty() -> "目录抓取失败"
+                    else -> "共 ${toc.size} 章 · ${toc.last().title}"
+                }
                 OptionSheet.Item(
                     label = hit.source,
-                    sub = "${hit.author} · ${hit.title}"
+                    sub = "${hit.author} · ${hit.title} · $tail"
                 ) { switchTo(hit) }
             }
+
+            restoreSourceButton()
             OptionSheet.show(
                 this@BookDetailActivity,
                 getString(R.string.detail_source),
