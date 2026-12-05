@@ -36,4 +36,9 @@ Legado Neo 是基于 Legado 上游项目进行全面 Android UI 重构的独立�
 
 ## 当前状态
 
-本仓库初始化提交建立项目基线，不代表 UI 设计、源码迁移或 APK 已完成。各阶段将明确记录已完成内容与待办事项。
+- 源码审计：已完成上游全量 UI 资产盘点（57 个 Activity、19 个 Fragment、97 个 Dialog、253 个布局、93 个菜单），见 `docs/19-upstream-ui-inventory.md`。
+- 设计规格：主导航与四主页面（docs/14、16）、阅读器与弹层（docs/20）已定稿到可实施粒度。
+- 交互原型：`prototype/index.html` v0.3，可走通书架 → 详情 → 阅读 → 目录 → 设置，含加载/空/错误三态。
+- 代码与 APK：尚未开始 Kotlin 迁移，仓库内无可构建工程。下一步为 Phase 2 组件库与 `ReaderShell` 骨架。
+
+本仓库不代表 UI 已实现或 APK 已完成，各阶段持续记录已完成内容与待办事项。
