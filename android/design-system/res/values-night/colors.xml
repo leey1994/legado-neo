@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Neo 设计系统 · 深色模式覆盖（只覆盖颜色，不重建布局） -->
+<resources>
+    <color name="neo_bg">#0F1411</color>
+    <color name="neo_surface">#181F1A</color>
+    <color name="neo_surface_variant">#202A23</color>
+    <color name="neo_surface_sunken">#27332B</color>
+    <color name="neo_on_surface">#E9F0EA</color>
+    <color name="neo_on_surface_variant">#93A297</color>
+    <color name="neo_outline">#2A352D</color>
+    <color name="neo_primary">#2FBE7C</color>
+    <color name="neo_primary_pressed">#7EE0B0</color>
+    <color name="neo_on_primary">#0B2318</color>
+    <color name="neo_primary_container">#16352A</color>
+    <color name="neo_on_primary_container">#7EE0B0</color>
+    <color name="neo_error">#E0736C</color>
+    <color name="neo_error_container">#33201F</color>
+    <color name="neo_warn">#D3A45C</color>
+    <color name="neo_scrim">#99000000</color>
+    <color name="neo_snack_bg">#E9F0EA</color>
+    <color name="neo_snack_text">#141A16</color>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Neo" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/neo_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/neo_surface</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="colorPrimary">@color/neo_primary</item>
+        <item name="colorOnPrimary">@color/neo_on_primary</item>
+        <item name="colorPrimaryContainer">@color/neo_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/neo_on_primary_container</item>
+        <item name="colorSurface">@color/neo_surface</item>
+        <item name="colorOnSurface">@color/neo_on_surface</item>
+        <item name="colorSurfaceVariant">@color/neo_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/neo_on_surface_variant</item>
+        <item name="colorOutline">@color/neo_outline</item>
+        <item name="colorError">@color/neo_error</item>
+        <item name="colorErrorContainer">@color/neo_error_container</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="materialButtonStyle">@style/Widget.Neo.Button</item>
+    </style>
+</resources>

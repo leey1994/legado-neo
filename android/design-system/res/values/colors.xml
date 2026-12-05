@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Neo 设计系统 · 颜色。业务代码禁止直接写十六进制。 -->
+<resources>
+    <!-- 基础语义 -->
+    <color name="neo_bg">#F2F4F2</color>
+    <color name="neo_surface">#FFFFFF</color>
+    <color name="neo_surface_variant">#EEF2EF</color>
+    <color name="neo_surface_sunken">#E7ECE8</color>
+    <color name="neo_on_surface">#141A16</color>
+    <color name="neo_on_surface_variant">#6F7B73</color>
+    <color name="neo_outline">#E3E9E4</color>
+    <color name="neo_primary">#0F9E5C</color>
+    <color name="neo_primary_pressed">#0B7A46</color>
+    <color name="neo_on_primary">#FFFFFF</color>
+    <color name="neo_primary_container">#E2F4EA</color>
+    <color name="neo_on_primary_container">#0B7A46</color>
+    <color name="neo_error">#C4453F</color>
+    <color name="neo_error_container">#FBECEB</color>
+    <color name="neo_warn">#A9741F</color>
+    <color name="neo_scrim">#6B0A0E0B</color>
+    <color name="neo_snack_bg">#1C2721</color>
+    <color name="neo_snack_text">#FFFFFF</color>
+
+    <!-- 阅读器四套主题 -->
+    <color name="reader_paper_bg">#F7F6F1</color>
+    <color name="reader_paper_ink">#2B2B28</color>
+    <color name="reader_paper_muted">#9A978D</color>
+    <color name="reader_sepia_bg">#F3E8D2</color>
+    <color name="reader_sepia_ink">#3A3226</color>
+    <color name="reader_sepia_muted">#A19680</color>
+    <color name="reader_green_bg">#E4EEE2</color>
+    <color name="reader_green_ink">#26312A</color>
+    <color name="reader_green_muted">#7F8F84</color>
+    <color name="reader_night_bg">#14171A</color>
+    <color name="reader_night_ink">#C9D1CF</color>
+    <color name="reader_night_muted">#6B7679</color>
+
+    <!-- 封面八组渐变 -->
+    <color name="cover_g1_start">#4B6A5C</color>
+    <color name="cover_g1_end">#1D2F28</color>
+    <color name="cover_g2_start">#C08A5A</color>
+    <color name="cover_g2_end">#5C3A24</color>
+    <color name="cover_g3_start">#6F89AD</color>
+    <color name="cover_g3_end">#26344B</color>
+    <color name="cover_g4_start">#A87B8C</color>
+    <color name="cover_g4_end">#4A2F42</color>
+    <color name="cover_g5_start">#8F8F5C</color>
+    <color name="cover_g5_end">#3B4526</color>
+    <color name="cover_g6_start">#5B9490</color>
+    <color name="cover_g6_end">#1F3C41</color>
+    <color name="cover_g7_start">#7A6FA8</color>
+    <color name="cover_g7_end">#2C2549</color>
+    <color name="cover_g8_start">#8FA06B</color>
+    <color name="cover_g8_end">#3D4A2A</color>
+</resources>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Neo 设计系统 · 字体样式。行高用 multiplier，字号放大不裁切。 -->
+<resources>
+    <style name="Neo.Text" parent="android:Widget.TextView">
+        <item name="android:textColor">@color/neo_on_surface</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
+    <style name="Neo.Text.Brand">
+        <item name="android:textSize">@dimen/text_brand</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.02</item>
+    </style>
+
+    <style name="Neo.Text.Title">
+        <item name="android:textSize">@dimen/text_title</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:lineSpacingMultiplier">1.3</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+
+    <style name="Neo.Text.Headline">
+        <item name="android:textSize">@dimen/text_headline</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:lineSpacingMultiplier">1.35</item>
+    </style>
+
+    <style name="Neo.Text.Body">
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:lineSpacingMultiplier">1.5</item>
+    </style>
+
+    <style name="Neo.Text.BodyStrong">
+        <item name="android:textSize">@dimen/text_body_strong</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:lineSpacingMultiplier">1.45</item>
+    </style>
+
+    <style name="Neo.Text.Caption">
+        <item name="android:textSize">@dimen/text_caption</item>
+        <item name="android:textColor">@color/neo_on_surface_variant</item>
+        <item name="android:lineSpacingMultiplier">1.4</item>
+    </style>
+
+    <style name="Neo.Text.Micro">
+        <item name="android:textSize">@dimen/text_micro</item>
+        <item name="android:textColor">@color/neo_on_surface_variant</item>
+        <item name="android:letterSpacing">0.02</item>
+    </style>
+
+    <style name="Neo.Text.Reader">
+        <item name="android:textSize">@dimen/reader_size_def</item>
+        <item name="android:lineSpacingMultiplier">1.85</item>
+        <item name="android:letterSpacing">0.01</item>
+        <item name="android:justificationMode">inter_word</item>
+    </style>
+</resources>
