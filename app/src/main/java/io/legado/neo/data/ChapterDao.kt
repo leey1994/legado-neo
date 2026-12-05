@@ -36,6 +36,9 @@ interface ChapterDao {
     @Query("UPDATE chapters SET content = :content WHERE bookId = :bookId AND chapterIndex = :index")
     suspend fun updateContent(bookId: Long, index: Int, content: String)
 
+    @Query("SELECT * FROM chapters ORDER BY bookId, chapterIndex")
+    suspend fun listAll(): List<ChapterEntity>
+
     @Query("DELETE FROM chapters WHERE bookId = :bookId")
     suspend fun deleteByBook(bookId: Long): Int
 

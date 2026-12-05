@@ -27,6 +27,9 @@ interface SourceDao {
     @Query("DELETE FROM sources WHERE url = :url")
     suspend fun delete(url: String)
 
+    @Query("SELECT * FROM sources ORDER BY name")
+    suspend fun listAll(): List<SourceEntity>
+
     @Query("SELECT COUNT(*) FROM sources")
     suspend fun count(): Int
 }
