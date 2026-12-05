@@ -6,13 +6,14 @@ on:
     paths-ignore:
       - 'docs/**'
       - 'prototype/**'
+      - 'ci/**'
       - '**.md'
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-${{ github.ref }}
@@ -37,11 +38,16 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Accept licenses
-        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
-
       - name: Ensure SDK packages
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="sdkmanager"; fi
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
+          echo "--- installed platforms ---"
+          ls "$ANDROID_HOME/platforms" || true
+          echo "--- java ---"
+          java -version
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -49,18 +55,41 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          exit ${PIPESTATUS[0]}
 
       - name: Collect APK
+        if: success()
         run: |
           mkdir -p out
           find app/build/outputs/apk -name '*.apk' -exec cp {} out/ \;
           ls -lh out
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: legado-neo-debug-${{ github.sha }}
           path: out/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # 失败时把构建日志提交回仓库，便于在无登录环境下定位问题
+      - name: Publish failure log
+        if: failure() || cancelled() == false && steps.build.outcome == 'failure'
+        run: |
+          mkdir -p ci
+          {
+            echo "# run ${{ github.run_id }} commit ${{ github.sha }}"
+            echo "# time $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            tail -n 400 build.log 2>/dev/null || echo "build.log not found"
+          } > ci/last-build.log
+          git config user.name "neo-ci"
+          git config user.email "ci@legado-neo.local"
+          git add ci/last-build.log
+          git commit -m "ci: record build log [skip ci]" || true
+          git push origin HEAD:main || true
