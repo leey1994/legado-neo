@@ -14,6 +14,7 @@ import androidx.viewpager2.widget.ViewPager2
 import io.legado.neo.R
 import io.legado.neo.data.ChapterEntity
 import io.legado.neo.data.NeoApp
+import io.legado.neo.data.source.BookSource
 import io.legado.neo.data.source.SourceEngine
 import io.legado.neo.data.toSource
 import io.legado.neo.databinding.ActivityReaderBinding
@@ -26,7 +27,7 @@ import kotlin.math.abs
  * 阅读器壳：
  * - 左右 1/3 点击切章，中间 1/3 切控制层
  * - 章节正文、目录、进度全部来自 Room
- * - 章内偏移与 TTS 朗读
+ * - 章内偏移、TTS 朗读（可调语速）、后三章预缓存
  */
 class ReaderActivity : AppCompatActivity() {
 
@@ -38,6 +39,7 @@ class ReaderActivity : AppCompatActivity() {
     private var tts: TextToSpeech? = null
     private var speaking = false
     private val sourceEngine = SourceEngine()
+    private val prefetching = mutableSetOf<Int>()
 
     private var downX = 0f
     private var downY = 0f
@@ -62,7 +64,10 @@ class ReaderActivity : AppCompatActivity() {
             applyTheme()
         }
         binding.btnSettings.setOnClickListener {
-            ReaderSettingsSheet.show(this) { applyTypography() }
+            ReaderSettingsSheet.show(this) {
+                applyTypography()
+                applySpeechRate()
+            }
         }
         binding.btnTts.setOnClickListener { toggleTts() }
         binding.seekProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -105,6 +110,7 @@ class ReaderActivity : AppCompatActivity() {
         binding.pager.adapter = ChapterPagerAdapter(this, bookId, chapters.size)
         binding.pager.setCurrentItem(start, false)
         updateChapterLabel(start)
+        prefetch(start)
 
         binding.pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
@@ -112,6 +118,7 @@ class ReaderActivity : AppCompatActivity() {
                 binding.seekProgress.progress = position
                 stopSpeaking()
                 saveState(position)
+                prefetch(position)
             }
         })
     }
@@ -155,6 +162,42 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
+    /** 语速变化：已初始化的引擎直接改，未初始化时 configureTts 会读取最新值。 */
+    private fun applySpeechRate() {
+        if (tts == null) return
+        runCatching { tts?.setSpeechRate(ReaderPrefs.speechRate(this)) }
+    }
+
+    /** 预取后三章正文写库，切过去就不用等网络，也构成离线缓存的最小单元。 */
+    private fun prefetch(from: Int) {
+        if (chapters.isEmpty()) return
+        val targets = ((from + 1)..(from + PREFETCH_AHEAD)).filter { it in chapters.indices }
+        if (targets.isEmpty()) return
+
+        lifecycleScope.launch {
+            val database = NeoApp.database(this@ReaderActivity)
+            val book = database.bookDao().get(bookId) ?: return@launch
+            val rule: BookSource = database.sourceDao().enabled()
+                .firstOrNull { it.name == book.sourceName }?.toSource() ?: return@launch
+
+            for (index in targets) {
+                if (index in prefetching) continue
+                val chapter = chapters.getOrNull(index) ?: continue
+                if (chapter.content.isNotBlank() || chapter.url.isEmpty()) continue
+
+                prefetching += index
+                val text = runCatching { sourceEngine.content(rule, chapter.url) }
+                    .getOrDefault("")
+                prefetching -= index
+
+                if (text.isNotBlank()) {
+                    database.chapterDao().updateContent(bookId, index, text)
+                    chapters = database.chapterDao().all(bookId)
+                }
+            }
+        }
+    }
+
     private fun showToc() {
         if (chapters.isEmpty()) return
         val items = chapters.map { chapter ->
@@ -191,6 +234,7 @@ class ReaderActivity : AppCompatActivity() {
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
             engine.setLanguage(Locale.US)
         }
+        engine.setSpeechRate(ReaderPrefs.speechRate(this))
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
 
@@ -222,10 +266,9 @@ class ReaderActivity : AppCompatActivity() {
             var text = chapter.content
             if (text.isBlank() && chapter.url.isNotEmpty()) {
                 val book = database.bookDao().get(bookId)
-                val stored = book?.sourceName?.let { name ->
+                val rule = book?.sourceName?.let { name ->
                     database.sourceDao().enabled().firstOrNull { it.name == name }
-                }
-                val rule = stored?.toSource()
+                }?.toSource()
                 if (rule != null) {
                     text = runCatching { sourceEngine.content(rule, chapter.url) }.getOrDefault("")
                     if (text.isNotBlank()) {
@@ -238,6 +281,7 @@ class ReaderActivity : AppCompatActivity() {
                 toast("本章还没有正文")
                 return@launch
             }
+            applySpeechRate()
             speak(text)
             setSpeaking(true)
         }
@@ -351,5 +395,6 @@ class ReaderActivity : AppCompatActivity() {
         const val EXTRA_BOOK_ID = "bookId"
         const val EXTRA_CHAPTER = "chapter"
         private const val LAST_SEGMENT = "seg-last"
+        private const val PREFETCH_AHEAD = 3
     }
 }
