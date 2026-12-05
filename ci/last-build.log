@@ -1,5 +1,5 @@
-# run 47509412162 commit 94c73bc1afc08c4c990c9deec37ca4e7d9e5c4ad
-# time 2026-12-05T10:28:57Z
+# run 47511350577 commit c81f5fd76886a399973e13190fecc70625864359
+# time 2026-12-05T10:51:20Z
 # java: openjdk version "17.0.21.1" 2026-11-17
 # sdk: /usr/local/lib/android/sdk = android-34 android-34-ext10 android-34-ext11 android-34-ext12 android-34-ext8 android-35 android-35-ext14 android-35-ext15 android-36 android-36-ext18 android-36-ext19 android-36.1 android-37.0 android-37.1 android-37.2 android-37.2-beta1 android-37.2-beta2 android-37.2-beta3 
 
@@ -23,44 +23,95 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:processDebugManifestForPackage
 > Task :app:javaPreCompileDebugUnitTest
 > Task :app:javaPreCompileDebug
+> Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
+
 > Task :app:kspDebugKotlin
-> Task :app:compileDebugKotlin
-> Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToRuntimeJar
-> Task :app:bundleDebugClassesToCompileJar
-> Task :app:processDebugJavaRes
-> Task :app:kspDebugUnitTestKotlin
-> Task :app:compileDebugUnitTestKotlin
-> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
-> Task :app:processDebugUnitTestJavaRes
+e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
+    1. Kotlin compile daemon is ready
 
-> Task :app:testDebugUnitTest
-
-RuleParserTest > jsonFieldOverArrayAutoExpands FAILED
-    org.junit.ComparisonFailure at RuleParserTest.kt:128
-
-RuleParserTest > jsonRecursiveSearchFindsField FAILED
-    org.junit.ComparisonFailure at RuleParserTest.kt:133
-
-25 tests completed, 2 failed
-
-> Task :app:testDebugUnitTest FAILED
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:3:31 Unresolved reference 'SampleBooks'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:8:37 Unresolved reference 'SampleBooks'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:8:53 Overload resolution ambiguity between candidates:
+fun <R, T> Result<T>.map(transform: (@ParameterName(...) T) -> R): Result<R>
+    [R|Contract description]
+     <
+        CallsInPlace(transform, AT_MOST_ONCE)
+    >
+fun <T, R> Array<out T>.map(transform: (T) -> R): List<R>
+fun <R> BooleanArray.map(transform: (Boolean) -> R): List<R>
+fun <R> ByteArray.map(transform: (Byte) -> R): List<R>
+fun <R> CharArray.map(transform: (Char) -> R): List<R>
+fun <R> DoubleArray.map(transform: (Double) -> R): List<R>
+fun <R> FloatArray.map(transform: (Float) -> R): List<R>
+fun <R> IntArray.map(transform: (Int) -> R): List<R>
+fun <R> LongArray.map(transform: (Long) -> R): List<R>
+fun <R> ShortArray.map(transform: (Short) -> R): List<R>
+fun <T, R> Iterable<T>.map(transform: (T) -> R): List<R>
+fun <K, V, R> Map<out K, V>.map(transform: (Map.Entry<K, V>) -> R): List<R>
+fun <R> UByteArray.map(transform: (UByte) -> R): List<R>
+fun <R> UIntArray.map(transform: (UInt) -> R): List<R>
+fun <R> ULongArray.map(transform: (ULong) -> R): List<R>
+fun <R> UShortArray.map(transform: (UShort) -> R): List<R>
+fun <T, R> Sequence<T>.map(transform: (T) -> R): Sequence<R>
+fun <R> CharSequence.map(transform: (Char) -> R): List<R>
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:8:59 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:10:23 Unresolved reference 'id'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:11:26 Unresolved reference 'title'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:12:27 Unresolved reference 'author'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:13:30 Unresolved reference 'group'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:14:26 Unresolved reference 'intro'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:15:31 Unresolved reference 'startColor'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:16:29 Unresolved reference 'endColor'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:17:33 Unresolved reference 'chapterCount'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:19:29 Unresolved reference 'progress'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:20:59 Unresolved reference 'id'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:24:43 Unresolved reference 'SampleBooks'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:24:59 Overload resolution ambiguity between candidates:
+fun <T, R> Array<out T>.flatMap(transform: (T) -> Iterable<R>): List<R>
+fun <T, R> Array<out T>.flatMap(transform: (T) -> Sequence<R>): List<R>
+fun <R> BooleanArray.flatMap(transform: (Boolean) -> Iterable<R>): List<R>
+fun <R> ByteArray.flatMap(transform: (Byte) -> Iterable<R>): List<R>
+fun <R> CharArray.flatMap(transform: (Char) -> Iterable<R>): List<R>
+fun <R> DoubleArray.flatMap(transform: (Double) -> Iterable<R>): List<R>
+fun <R> FloatArray.flatMap(transform: (Float) -> Iterable<R>): List<R>
+fun <R> IntArray.flatMap(transform: (Int) -> Iterable<R>): List<R>
+fun <R> LongArray.flatMap(transform: (Long) -> Iterable<R>): List<R>
+fun <R> ShortArray.flatMap(transform: (Short) -> Iterable<R>): List<R>
+fun <T, R> Iterable<T>.flatMap(transform: (T) -> Iterable<R>): List<R>
+fun <T, R> Iterable<T>.flatMap(transform: (T) -> Sequence<R>): List<R>
+fun <K, V, R> Map<out K, V>.flatMap(transform: (Map.Entry<K, V>) -> Iterable<R>): List<R>
+fun <K, V, R> Map<out K, V>.flatMap(transform: (Map.Entry<K, V>) -> Sequence<R>): List<R>
+fun <R> UByteArray.flatMap(transform: (UByte) -> Iterable<R>): List<R>
+fun <R> UIntArray.flatMap(transform: (UInt) -> Iterable<R>): List<R>
+fun <R> ULongArray.flatMap(transform: (ULong) -> Iterable<R>): List<R>
+fun <R> UShortArray.flatMap(transform: (UShort) -> Iterable<R>): List<R>
+fun <T, R> Sequence<T>.flatMap(transform: (T) -> Iterable<R>): Sequence<R>
+fun <T, R> Sequence<T>.flatMap(transform: (T) -> Sequence<R>): Sequence<R>
+fun <R> CharSequence.flatMap(transform: (Char) -> Iterable<R>): List<R>
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:24:69 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:25:23 Unresolved reference 'chapterCount'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:27:31 Unresolved reference 'id'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:29:25 Unresolved reference 'SampleBooks'.
+e: file:///home/runner/work/legado-neo/legado-neo/app/src/main/java/io/legado/neo/data/LegacySeed.kt:30:27 Unresolved reference 'SampleBooks'.
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':app:testDebugUnitTest'.
-> There were failing tests. See the report at: file:///home/runner/work/legado-neo/legado-neo/app/build/reports/tests/testDebugUnitTest/index.html
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
 
 * Try:
+> Run with --info or --debug option to get more log output.
 > Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
 
 * Exception is:
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.lambda$executeIfValid$1(ExecuteActionsTaskExecuter.java:130)
 	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:293)
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:128)
@@ -92,20 +143,18 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:tes
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
-Caused by: org.gradle.api.internal.exceptions.MarkedVerificationException: There were failing tests. See the report at: file:///home/runner/work/legado-neo/legado-neo/app/build/reports/tests/testDebugUnitTest/index.html
-	at org.gradle.api.tasks.testing.AbstractTestTask.handleTestFailures(AbstractTestTask.java:705)
-	at org.gradle.api.tasks.testing.AbstractTestTask.handleCollectedResults(AbstractTestTask.java:539)
-	at org.gradle.api.tasks.testing.AbstractTestTask.executeTests(AbstractTestTask.java:534)
-	at org.gradle.api.tasks.testing.Test.executeTests(Test.java:715)
-	at com.android.build.gradle.tasks.factory.AndroidUnitTest.executeTests(AndroidUnitTest.java:163)
-	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
-	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
-	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
-	at org.gradle.internal.reflect.JavaMethod.invoke(JavaMethod.java:125)
-	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.doExecute(StandardTaskAction.java:58)
-	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.execute(StandardTaskAction.java:51)
-	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.execute(StandardTaskAction.java:29)
-	at org.gradle.api.internal.tasks.execution.TaskExecution$3.run(TaskExecution.java:244)
+Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionException: A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+	at org.gradle.workers.internal.DefaultWorkerExecutor$WorkItemExecution.waitForCompletion(DefaultWorkerExecutor.java:287)
+	at org.gradle.internal.work.DefaultAsyncWorkTracker.lambda$waitForItemsAndGatherFailures$2(DefaultAsyncWorkTracker.java:130)
+	at org.gradle.internal.Factories$1.create(Factories.java:31)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withoutLocks(DefaultWorkerLeaseService.java:339)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withoutLocks(DefaultWorkerLeaseService.java:322)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withoutLock(DefaultWorkerLeaseService.java:327)
+	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForItemsAndGatherFailures(DefaultAsyncWorkTracker.java:126)
+	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForItemsAndGatherFailures(DefaultAsyncWorkTracker.java:92)
+	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForAll(DefaultAsyncWorkTracker.java:78)
+	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForCompletion(DefaultAsyncWorkTracker.java:66)
+	at org.gradle.api.internal.tasks.execution.TaskExecution$3.run(TaskExecution.java:252)
 	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:29)
 	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:26)
 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
@@ -223,7 +272,38 @@ Caused by: org.gradle.api.internal.exceptions.MarkedVerificationException: There
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
+Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilation error. See log for more details
+	at org.jetbrains.kotlin.gradle.tasks.TasksUtilsKt.throwExceptionIfCompilationFailed(tasksUtils.kt:21)
+	at org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWork.run(GradleKotlinCompilerWork.kt:119)
+	at org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction.execute(GradleCompilerRunnerWithWorkers.kt:76)
+	at org.gradle.workers.internal.DefaultWorkerServer.execute(DefaultWorkerServer.java:63)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:66)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:62)
+	at org.gradle.internal.classloader.ClassLoaderUtils.executeInClassloader(ClassLoaderUtils.java:100)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.lambda$execute$0(NoIsolationWorkerFactory.java:62)
+	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:44)
+	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:41)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.workers.internal.AbstractWorker.executeWrappedInBuildOperation(AbstractWorker.java:41)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.execute(NoIsolationWorkerFactory.java:59)
+	at org.gradle.workers.internal.DefaultWorkerExecutor.lambda$submitWork$0(DefaultWorkerExecutor.java:174)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runExecution(DefaultConditionalExecutionQueue.java:195)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.access$700(DefaultConditionalExecutionQueue.java:128)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner$1.run(DefaultConditionalExecutionQueue.java:170)
+	at org.gradle.internal.Factories$1.create(Factories.java:31)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:267)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:131)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:136)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runBatch(DefaultConditionalExecutionQueue.java:165)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.run(DefaultConditionalExecutionQueue.java:134)
+	... 2 more
 
 
-BUILD FAILED in 1m 40s
-28 actionable tasks: 28 executed
+BUILD FAILED in 1m 14s
+20 actionable tasks: 20 executed
