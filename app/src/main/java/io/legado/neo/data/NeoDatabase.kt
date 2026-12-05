@@ -6,14 +6,15 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [BookEntity::class, ChapterEntity::class],
-    version = 2,
+    entities = [BookEntity::class, ChapterEntity::class, SourceEntity::class],
+    version = 3,
     exportSchema = false
 )
 abstract class NeoDatabase : RoomDatabase() {
 
     abstract fun bookDao(): BookDao
     abstract fun chapterDao(): ChapterDao
+    abstract fun sourceDao(): SourceDao
 
     companion object {
         @Volatile

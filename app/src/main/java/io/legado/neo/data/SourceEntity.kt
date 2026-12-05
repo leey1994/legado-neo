@@ -1,0 +1,56 @@
+package io.legado.neo.data
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import io.legado.neo.data.source.BookSource
+
+@Entity(tableName = "sources")
+data class SourceEntity(
+    @PrimaryKey val url: String,
+    val name: String,
+    val groupName: String,
+    val searchUrl: String,
+    val searchListRule: String,
+    val searchNameRule: String,
+    val searchAuthorRule: String,
+    val searchUrlRule: String,
+    val searchCoverRule: String,
+    val tocListRule: String,
+    val tocTitleRule: String,
+    val tocUrlRule: String,
+    val contentRule: String,
+    val enabled: Boolean = true
+)
+
+fun SourceEntity.toSource(): BookSource = BookSource(
+    name = name,
+    baseUrl = url,
+    searchUrl = searchUrl,
+    searchListRule = searchListRule,
+    searchNameRule = searchNameRule,
+    searchAuthorRule = searchAuthorRule,
+    searchUrlRule = searchUrlRule,
+    searchCoverRule = searchCoverRule,
+    tocListRule = tocListRule,
+    tocTitleRule = tocTitleRule,
+    tocUrlRule = tocUrlRule,
+    contentRule = contentRule,
+    group = groupName
+)
+
+fun BookSource.toEntity(enabled: Boolean = true): SourceEntity = SourceEntity(
+    url = baseUrl.trimEnd('/'),
+    name = name,
+    groupName = group,
+    searchUrl = searchUrl,
+    searchListRule = searchListRule,
+    searchNameRule = searchNameRule,
+    searchAuthorRule = searchAuthorRule,
+    searchUrlRule = searchUrlRule,
+    searchCoverRule = searchCoverRule,
+    tocListRule = tocListRule,
+    tocTitleRule = tocTitleRule,
+    tocUrlRule = tocUrlRule,
+    contentRule = contentRule,
+    enabled = enabled
+)

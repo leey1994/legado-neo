@@ -1,0 +1,86 @@
+package io.legado.neo.data.source
+
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+
+/**
+ * Legado 书源 JSON 导入。只取规则字段，忽略登录 / 脚本 / 并发等运行时配置。
+ * 支持单个对象或数组，两者混传时以数组为准。
+ */
+object SourceJson {
+
+    fun parse(raw: String): List<BookSource> {
+        val text = raw.trim()
+        if (text.isEmpty()) return emptyList()
+        return try {
+            when {
+                text.startsWith("[") -> JsonParser.parseString(text).asJsonArray
+                    .mapNotNull { fromObject(asObject(it)) }
+
+                text.startsWith("{") -> listOfNotNull(fromObject(asObject(JsonParser.parseString(text))))
+
+                else -> emptyList()
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun fromObject(root: JsonObject?): BookSource? {
+        if (root == null) return null
+        val name = str(root, "bookSourceName")
+        val base = str(root, "bookSourceUrl").trimEnd('/')
+        if (name.isEmpty() || base.isEmpty()) return null
+
+        val search = obj(root, "ruleSearch")
+        val toc = obj(root, "ruleToc")
+        val content = obj(root, "ruleContent")
+
+        val listRule = str(search, "bookList")
+        if (listRule.isEmpty()) return null
+
+        return BookSource(
+            name = name,
+            baseUrl = base,
+            searchUrl = normalizeSearchUrl(base, str(root, "searchUrl")),
+            searchListRule = listRule,
+            searchNameRule = str(search, "name").ifEmpty { "tag.a@text" },
+            searchAuthorRule = str(search, "author"),
+            searchUrlRule = str(search, "bookUrl").ifEmpty { "tag.a@abs:href" },
+            searchCoverRule = str(search, "coverUrl"),
+            tocListRule = str(toc, "chapterList").ifEmpty { "class.chapter-list@tag.li" },
+            tocTitleRule = str(toc, "chapterName").ifEmpty { "tag.a@text" },
+            tocUrlRule = str(toc, "chapterUrl").ifEmpty { "tag.a@abs:href" },
+            contentRule = str(content, "content").ifEmpty { "id.content@html" },
+            group = str(root, "bookSourceGroup")
+        )
+    }
+
+    /** `{{key}}` 统一换成 %s；相对地址拼到 baseUrl 上；丢弃 `,{"method":...}` 配置尾巴。 */
+    fun normalizeSearchUrl(base: String, raw: String): String {
+        if (raw.isEmpty()) return base
+        val cleaned = raw.substringBefore(",{")
+        val withPlaceholder = cleaned
+            .replace("{{key}}", "%s")
+            .replace("{{searchKey}}", "%s")
+            .replace("{key}", "%s")
+            .replace("{{page}}", "%s")
+        return if (withPlaceholder.startsWith("http://") || withPlaceholder.startsWith("https://")) {
+            withPlaceholder
+        } else {
+            base + if (withPlaceholder.startsWith("/")) withPlaceholder else "/$withPlaceholder"
+        }
+    }
+
+    private fun asObject(element: JsonElement?): JsonObject? =
+        element?.takeIf { it.isJsonObject }?.asJsonObject
+
+    private fun obj(root: JsonObject?, key: String): JsonObject? = asObject(root?.get(key))
+
+    private fun str(root: JsonObject?, key: String): String {
+        val element = root?.get(key) ?: return ""
+        if (!element.isJsonPrimitive) return ""
+        return runCatching { element.asString }.getOrDefault("")
+    }
+}

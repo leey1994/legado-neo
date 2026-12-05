@@ -13,7 +13,8 @@ data class BookSource(
     val tocListRule: String,
     val tocTitleRule: String = "tag.a@text",
     val tocUrlRule: String = "tag.a@abs:href",
-    val contentRule: String = "id.content@html"
+    val contentRule: String = "id.content@html",
+    val group: String = ""
 )
 
 data class SearchHit(
