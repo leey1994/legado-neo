@@ -83,6 +83,16 @@
         android:text="已启用 1 个书源"
         android:textSize="12sp" />
 
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/chips_recent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="18dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/results"
         android:layout_width="match_parent"

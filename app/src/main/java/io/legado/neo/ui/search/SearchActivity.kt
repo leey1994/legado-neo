@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.chip.Chip
 import io.legado.neo.R
 import io.legado.neo.data.BookEntity
 import io.legado.neo.data.ChapterEntity
@@ -62,6 +63,8 @@ class SearchActivity : AppCompatActivity() {
                 false
             }
         }
+
+        renderRecent()
     }
 
     override fun onResume() {
@@ -79,6 +82,52 @@ class SearchActivity : AppCompatActivity() {
         }
     }
 
+    // ---- 搜索历史 ----
+
+    private fun recentKeywords(): List<String> =
+        prefs().getString(KEY_RECENT, "").orEmpty().split(SEP).filter { it.isNotBlank() }
+
+    private fun rememberKeyword(word: String) {
+        val list = recentKeywords().toMutableList()
+        list.remove(word)
+        list.add(0, word)
+        while (list.size > RECENT_MAX) list.removeAt(list.size - 1)
+        prefs().edit().putString(KEY_RECENT, list.joinToString(SEP)).apply()
+        renderRecent()
+    }
+
+    private fun renderRecent() {
+        val words = recentKeywords()
+        binding.chipsRecent.removeAllViews()
+        val visible = words.isNotEmpty() && shown.isEmpty()
+        binding.chipsRecent.visibility = if (visible) View.VISIBLE else View.GONE
+        if (!visible) return
+
+        words.forEach { word ->
+            val chip = layoutInflater.inflate(R.layout.item_group_chip, binding.chipsRecent, false) as Chip
+            chip.text = word
+            chip.isCheckable = false
+            chip.setOnClickListener {
+                binding.inputKeyword.setText(word)
+                binding.inputKeyword.setSelection(word.length)
+                startSearch()
+            }
+            binding.chipsRecent.addView(chip)
+        }
+
+        val clear = layoutInflater.inflate(R.layout.item_group_chip, binding.chipsRecent, false) as Chip
+        clear.text = "清空历史"
+        clear.setOnClickListener {
+            prefs().edit().remove(KEY_RECENT).apply()
+            renderRecent()
+        }
+        binding.chipsRecent.addView(clear)
+    }
+
+    private fun prefs() = getSharedPreferences("neo_search", MODE_PRIVATE)
+
+    // ---- 搜索 ----
+
     private fun startSearch() {
         val input = binding.inputKeyword.text?.toString()?.trim().orEmpty()
         if (input.isEmpty()) {
@@ -89,6 +138,8 @@ class SearchActivity : AppCompatActivity() {
         page = 1
         shown.clear()
         adapter.submit(emptyList())
+        rememberKeyword(input)
+        binding.chipsRecent.visibility = View.GONE
         runSearch(reset = true)
     }
 
@@ -110,6 +161,7 @@ class SearchActivity : AppCompatActivity() {
                 loading = false
                 binding.progress.visibility = View.GONE
                 binding.labelStatus.text = "没有启用的书源，先去「书源」导入"
+                renderRecent()
                 return@launch
             }
 
@@ -162,6 +214,7 @@ class SearchActivity : AppCompatActivity() {
             } else {
                 binding.labelStatus.text = "$keyword · ${sources.size} 个书源均无结果$suffix"
             }
+            renderRecent()
         }
     }
 
@@ -223,6 +276,7 @@ class SearchActivity : AppCompatActivity() {
 
             binding.progress.visibility = View.GONE
             toast("已加入书架:${hit.title}（${toc.size} 章）")
+            renderRecent()
         }
     }
 
@@ -245,5 +299,8 @@ class SearchActivity : AppCompatActivity() {
 
     private companion object {
         const val SOURCE_TIMEOUT_MS = 12_000L
+        const val KEY_RECENT = "recent"
+        const val SEP = "\u0001"
+        const val RECENT_MAX = 8
     }
 }
