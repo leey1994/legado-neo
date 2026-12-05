@@ -131,6 +131,11 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
         source.headers().forEach { (key, value) ->
             runCatching { builder.header(key, value) }
         }
+        // 书源没写死 Cookie 时，用持久化 cookie 里的登录态补上
+        if (source.headers().keys.none { it.equals("Cookie", true) }) {
+            val cookie = CookieStore.header(url)
+            if (cookie.isNotEmpty()) runCatching { builder.header("Cookie", cookie) }
+        }
         val request = builder.get().build()
 
         val (bytes, contentType) = try {
@@ -221,6 +226,7 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
             .readTimeout(20, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
+            .cookieJar(CookieStore)
             .build()
     }
 }
