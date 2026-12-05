@@ -37,7 +37,7 @@ class ReaderActivity : AppCompatActivity() {
 
     private var tts: TextToSpeech? = null
     private var speaking = false
-    private val engine = SourceEngine()
+    private val sourceEngine = SourceEngine()
 
     private var downX = 0f
     private var downY = 0f
@@ -216,19 +216,18 @@ class ReaderActivity : AppCompatActivity() {
         }
 
         val index = binding.pager.currentItem
-        val source = chapters.getOrNull(index) ?: return
+        val chapter = chapters.getOrNull(index) ?: return
         lifecycleScope.launch {
             val database = NeoApp.database(this@ReaderActivity)
-            var text = source.content
-            if (text.isBlank() && source.url.isNotEmpty()) {
+            var text = chapter.content
+            if (text.isBlank() && chapter.url.isNotEmpty()) {
                 val book = database.bookDao().get(bookId)
                 val stored = book?.sourceName?.let { name ->
                     database.sourceDao().enabled().firstOrNull { it.name == name }
                 }
                 val rule = stored?.toSource()
                 if (rule != null) {
-                    text = runCatching { engine@SourceEngine().content(rule, source.url) }
-                        .getOrDefault("")
+                    text = runCatching { sourceEngine.content(rule, chapter.url) }.getOrDefault("")
                     if (text.isNotBlank()) {
                         database.chapterDao().updateContent(bookId, index, text)
                         chapters = database.chapterDao().all(bookId)
@@ -254,7 +253,12 @@ class ReaderActivity : AppCompatActivity() {
             val end = minOf(start + limit, text.length)
             val isLast = end >= text.length
             val queue = if (first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            engine.speak(text.substring(start, end), queue, null, if (isLast) LAST_SEGMENT else "seg-$start")
+            engine.speak(
+                text.substring(start, end),
+                queue,
+                null,
+                if (isLast) LAST_SEGMENT else "seg-$start"
+            )
             first = false
             start = end
         }
@@ -268,7 +272,6 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun setSpeaking(value: Boolean) {
         speaking = value
-        if (!binding.btnTts.isAttachedToWindow) return
         binding.btnTts.text = if (value) "停止" else getString(R.string.reader_tts)
     }
 
