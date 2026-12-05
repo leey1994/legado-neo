@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import io.legado.neo.R
+import io.legado.neo.data.BookSync
 import io.legado.neo.data.NeoApp
 import io.legado.neo.ui.detail.BookDetailActivity
 import io.legado.neo.ui.search.SearchActivity
@@ -142,11 +143,26 @@ class ShelfFragment : Fragment() {
                 getString(R.string.opt_toc),
                 sub = getString(R.string.detail_toc_count_n, book.chapterCount)
             ) { openDetail(book) },
-            OptionSheet.Item(getString(R.string.opt_update_toc)) { toast("已加入目录更新队列") },
+            OptionSheet.Item(getString(R.string.opt_update_toc)) { updateToc(book) },
             OptionSheet.Item(getString(R.string.opt_cache_all)) { toast("到详情页底部「缓存全部章节」") },
             OptionSheet.Item(getString(R.string.opt_remove), danger = true) { removeBook(book) }
         )
         OptionSheet.show(requireContext(), book.title, book.author + " · " + book.progress + "%", items)
+    }
+
+    /** 重抓目录：已缓存正文按标题沿用，阅读位置跟到新章节下标。 */
+    private fun updateToc(book: Book) {
+        toast("正在更新「${book.title}」目录…")
+        viewLifecycleOwner.lifecycleScope.launch {
+            val context = context ?: return@launch
+            val result = BookSync.updateToc(context, book.id)
+            val message = if (result.ok) {
+                "目录已更新：共 ${result.total} 章" + if (result.added > 0) "，新增 ${result.added} 章" else "，无新增"
+            } else {
+                result.message
+            }
+            toast(message)
+        }
     }
 
     private fun removeBook(book: Book) {
@@ -158,8 +174,10 @@ class ShelfFragment : Fragment() {
 
     private fun showShelfMenu() {
         val items = listOf(
-            OptionSheet.Item(getString(R.string.group_manage), sub = "当前 ${renderedGroups.size - 1} 个分组") {
-                toast("分组来自书源/导入时的标记，暂不支持手动改名")
+            OptionSheet.Item(getString(R.string.group_manage), sub = "当前 ${
+                (renderedGroups.size - 1).coerceAtLeast(0)
+            } 个分组") {
+                toast("分组来自加书时的标记，暂不支持手动改名")
             },
             OptionSheet.Item(getString(R.string.action_sort)) { toast("按最近阅读排序，无需切换") },
             OptionSheet.Item("导入书架") { toast("本地导入待接入") },

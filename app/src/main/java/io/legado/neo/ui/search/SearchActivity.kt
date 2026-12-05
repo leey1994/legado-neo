@@ -187,7 +187,8 @@ class SearchActivity : AppCompatActivity() {
                         progress = 0,
                         updatedAt = System.currentTimeMillis(),
                         sourceName = source.name,
-                        coverUrl = cover
+                        coverUrl = cover,
+                        bookUrl = hit.bookUrl
                     )
                 )
             )

@@ -19,5 +19,7 @@ data class BookEntity(
     val updatedAt: Long,
     val sourceName: String = "",
     val lastOffset: Int = 0,
-    val coverUrl: String = ""
+    val coverUrl: String = "",
+    /** 书籍详情页地址，更新目录 / 重拓正文都要用它。 */
+    val bookUrl: String = ""
 )
