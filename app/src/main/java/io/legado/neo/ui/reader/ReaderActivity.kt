@@ -16,9 +16,10 @@ import kotlin.math.abs
 
 /**
  * 阅读器壳：
- * - 左右 1/3 点击区切章，中间 1/3 切控制层
+ * - 左右 1/3 点击切章，中间 1/3 切控制层
  * - ViewPager2 左右滑动也能切章
- * - 底部进度拖动跳章
+ * - 控制层隐藏时置 INVISIBLE，避免不可见按钮吃点击
+ * - 落在控制层区域内的点击不参与分区判定，否则会“点目录同时翻页”
  */
 class ReaderActivity : AppCompatActivity() {
 
@@ -36,8 +37,7 @@ class ReaderActivity : AppCompatActivity() {
         binding = ActivityReaderBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val bookId = intent.getIntExtra(EXTRA_BOOK_ID, 0)
-        val found = SampleBooks.byId(bookId)
+        val found = SampleBooks.byId(intent.getIntExtra(EXTRA_BOOK_ID, 0))
         if (found == null) {
             finish()
             return
@@ -114,7 +114,6 @@ class ReaderActivity : AppCompatActivity() {
         binding.btnTheme.setTextColor(Color.parseColor(theme.muted))
         binding.btnSettings.setTextColor(Color.parseColor(theme.muted))
 
-        // 重建页面，让章节背景与字色同步
         val position = binding.pager.currentItem
         binding.pager.adapter = ChapterPagerAdapter(this, chapters.size)
         binding.pager.setCurrentItem(position, false)
@@ -141,14 +140,23 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun toggleChrome() {
         chromeVisible = !chromeVisible
-        val alpha = if (chromeVisible) 1f else 0f
-        val topShift = if (chromeVisible) 0f else -binding.topBar.height.toFloat()
-        val bottomShift = if (chromeVisible) 0f else binding.bottomBar.height.toFloat()
-
-        binding.topBar.animate().alpha(alpha).translationY(topShift).setDuration(200).start()
-        binding.bottomBar.animate().alpha(alpha).translationY(bottomShift).setDuration(200).start()
-        binding.topBar.isClickable = chromeVisible
-        binding.bottomBar.isClickable = chromeVisible
+        if (chromeVisible) {
+            binding.topBar.visibility = View.VISIBLE
+            binding.bottomBar.visibility = View.VISIBLE
+            binding.topBar.animate().alpha(1f).translationY(0f).setDuration(200).start()
+            binding.bottomBar.animate().alpha(1f).translationY(0f).setDuration(200).start()
+        } else {
+            val topShift = -binding.topBar.height.toFloat()
+            val bottomShift = binding.bottomBar.height.toFloat()
+            binding.topBar.animate().alpha(0f).translationY(topShift).setDuration(200)
+                .withEndAction {
+                    if (!chromeVisible) binding.topBar.visibility = View.INVISIBLE
+                }.start()
+            binding.bottomBar.animate().alpha(0f).translationY(bottomShift).setDuration(200)
+                .withEndAction {
+                    if (!chromeVisible) binding.bottomBar.visibility = View.INVISIBLE
+                }.start()
+        }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -164,16 +172,21 @@ class ReaderActivity : AppCompatActivity() {
                 val dy = abs(ev.y - downY)
                 val duration = ev.eventTime - downTime
                 if (dx < 16f && dy < 16f && duration < 350L) {
-                    handleTap(ev.x)
+                    handleTap(ev.x, ev.y)
                 }
             }
         }
         return super.dispatchTouchEvent(ev)
     }
 
-    private fun handleTap(x: Float) {
+    private fun handleTap(x: Float, y: Float) {
         val width = binding.root.width.toFloat()
         if (width <= 0f) return
+
+        // 控制层区域内的点击交给控件自己处理
+        if (binding.topBar.visibility == View.VISIBLE && y <= binding.topBar.bottom) return
+        if (binding.bottomBar.visibility == View.VISIBLE && y >= binding.bottomBar.top) return
+
         when {
             x < width / 3f -> goTo(binding.pager.currentItem - 1)
             x > width * 2f / 3f -> goTo(binding.pager.currentItem + 1)
