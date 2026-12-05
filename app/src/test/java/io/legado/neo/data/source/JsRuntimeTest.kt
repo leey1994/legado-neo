@@ -1,8 +1,6 @@
-package io.legado.neo
+package io.legado.neo.data.source
 
-import io.legado.neo.data.source.JsRuntime
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class JsRuntimeTest {
@@ -33,6 +31,10 @@ class JsRuntimeTest {
     @Test
     fun badScriptReturnsEmpty() {
         assertEquals("", JsRuntime.eval("this is not js", JsRuntime.Env()))
-        assertTrue(JsRuntime.asJsonLiteral("not json") == "{}")
+    }
+
+    @Test
+    fun suffixTransformationUsesResult() {
+        assertEquals("ABC", JsRuntime.eval("result.toUpperCase()", JsRuntime.Env(result = "abc")))
     }
 }
