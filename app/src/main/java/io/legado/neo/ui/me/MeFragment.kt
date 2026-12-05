@@ -19,6 +19,7 @@ import io.legado.neo.data.NeoApp
 import io.legado.neo.databinding.FragmentMeBinding
 import io.legado.neo.ui.reader.ReaderSettingsSheet
 import io.legado.neo.ui.reader.ReaderTheme
+import io.legado.neo.ui.source.SourceCheckActivity
 import io.legado.neo.ui.source.SourceManagerActivity
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -59,6 +60,9 @@ class MeFragment : Fragment() {
         addRow("阅读背景", ReaderTheme.current.label) { cycleTheme() }
         addRow("书源管理", "导入、查看与删除书源") {
             startActivity(Intent(ctx, SourceManagerActivity::class.java))
+        }
+        addRow("书源体检", "批量测启用源，标出不通的") {
+            startActivity(Intent(ctx, SourceCheckActivity::class.java))
         }
         addRow("导出备份", "书源 + 书架 + 目录 → JSON") { createDocument.launch(backupName()) }
         addRow("恢复备份", "从 JSON 覆盖导入，正文按需重抓") {
