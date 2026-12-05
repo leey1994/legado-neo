@@ -19,7 +19,7 @@ import kotlin.math.abs
  * - 左右 1/3 点击切章，中间 1/3 切控制层
  * - ViewPager2 左右滑动也能切章
  * - 控制层隐藏时置 INVISIBLE，避免不可见按钮吃点击
- * - 落在控制层区域内的点击不参与分区判定，否则会“点目录同时翻页”
+ * - 字号 / 行距 / 背景 / 阅读进度均持久化
  */
 class ReaderActivity : AppCompatActivity() {
 
@@ -44,11 +44,14 @@ class ReaderActivity : AppCompatActivity() {
         }
         book = found
         chapters = SampleBooks.chapters
+        ReaderTheme.load(this)
 
         binding.readerTitle.text = book.title
         binding.seekProgress.max = (chapters.size - 1).coerceAtLeast(0)
 
-        installPager(intent.getIntExtra(EXTRA_CHAPTER, 0))
+        val explicit = intent.getIntExtra(EXTRA_CHAPTER, -1)
+        val start = if (explicit >= 0) explicit else ReaderPrefs.chapter(this, book.id)
+        installPager(start)
         applyTheme()
 
         binding.seekProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -67,19 +70,11 @@ class ReaderActivity : AppCompatActivity() {
         binding.btnTocBottom.setOnClickListener { showToc() }
         binding.btnPrev.setOnClickListener { goTo(binding.pager.currentItem - 1) }
         binding.btnTheme.setOnClickListener {
-            ReaderTheme.next()
+            ReaderTheme.next(this)
             applyTheme()
         }
         binding.btnSettings.setOnClickListener {
-            OptionSheet.show(
-                this, getString(R.string.reader_settings), "改动即时生效",
-                listOf(
-                    OptionSheet.Item("字号：17sp"),
-                    OptionSheet.Item("行际：1.85"),
-                    OptionSheet.Item("字体：系统"),
-                    OptionSheet.Item("翻页：仿真")
-                )
-            )
+            ReaderSettingsSheet.show(this) { applyTypography() }
         }
     }
 
@@ -93,6 +88,7 @@ class ReaderActivity : AppCompatActivity() {
             override fun onPageSelected(position: Int) {
                 updateChapterLabel(position)
                 binding.seekProgress.progress = position
+                ReaderPrefs.saveChapter(this@ReaderActivity, book.id, position)
             }
         })
     }
@@ -103,6 +99,7 @@ class ReaderActivity : AppCompatActivity() {
         binding.labelProgress.text = "${position + 1}/$total"
     }
 
+    /** 背景或主题变化：重设控制层配色，并重建页面让章节底色同步。 */
     private fun applyTheme() {
         val theme = ReaderTheme.current
         binding.readerRoot.setBackgroundColor(Color.parseColor(theme.bg))
@@ -117,6 +114,13 @@ class ReaderActivity : AppCompatActivity() {
         val position = binding.pager.currentItem
         binding.pager.adapter = ChapterPagerAdapter(this, chapters.size)
         binding.pager.setCurrentItem(position, false)
+    }
+
+    /** 字号 / 行距变化：直接刷已创建的章节页，不重建。 */
+    private fun applyTypography() {
+        supportFragmentManager.fragments.forEach { fragment ->
+            if (fragment is ChapterFragment) fragment.refreshStyle()
+        }
     }
 
     private fun showToc() {
