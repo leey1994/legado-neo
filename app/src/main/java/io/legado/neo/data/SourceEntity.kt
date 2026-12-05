@@ -19,6 +19,7 @@ data class SourceEntity(
     val tocTitleRule: String,
     val tocUrlRule: String,
     val contentRule: String,
+    val infoIntroRule: String = "",
     val enabled: Boolean = true
 )
 
@@ -35,6 +36,7 @@ fun SourceEntity.toSource(): BookSource = BookSource(
     tocTitleRule = tocTitleRule,
     tocUrlRule = tocUrlRule,
     contentRule = contentRule,
+    infoIntroRule = infoIntroRule,
     group = groupName
 )
 
@@ -52,5 +54,6 @@ fun BookSource.toEntity(enabled: Boolean = true): SourceEntity = SourceEntity(
     tocTitleRule = tocTitleRule,
     tocUrlRule = tocUrlRule,
     contentRule = contentRule,
+    infoIntroRule = infoIntroRule,
     enabled = enabled
 )

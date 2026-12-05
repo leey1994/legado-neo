@@ -36,6 +36,7 @@ object SourceJson {
         val search = obj(root, "ruleSearch")
         val toc = obj(root, "ruleToc")
         val content = obj(root, "ruleContent")
+        val info = obj(root, "ruleBookInfo")
 
         val listRule = str(search, "bookList")
         if (listRule.isEmpty()) return null
@@ -53,6 +54,7 @@ object SourceJson {
             tocTitleRule = str(toc, "chapterName").ifEmpty { "tag.a@text" },
             tocUrlRule = str(toc, "chapterUrl").ifEmpty { "tag.a@abs:href" },
             contentRule = str(content, "content").ifEmpty { "id.content@html" },
+            infoIntroRule = str(info, "intro"),
             group = str(root, "bookSourceGroup")
         )
     }

@@ -14,6 +14,7 @@ data class BookSource(
     val tocTitleRule: String = "tag.a@text",
     val tocUrlRule: String = "tag.a@abs:href",
     val contentRule: String = "id.content@html",
+    val infoIntroRule: String = "",
     val group: String = ""
 )
 
@@ -29,6 +30,10 @@ data class SearchHit(
 data class ChapterDraft(
     val title: String,
     val url: String
+)
+
+data class BookInfo(
+    val intro: String
 )
 
 class SourceException(message: String, cause: Throwable? = null) : Exception(message, cause)

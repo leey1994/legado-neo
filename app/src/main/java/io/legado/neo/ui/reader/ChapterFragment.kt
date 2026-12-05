@@ -2,9 +2,12 @@ package io.legado.neo.ui.reader
 
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -15,12 +18,17 @@ import io.legado.neo.data.source.SourceRegistry
 import io.legado.neo.data.toSource
 import kotlinx.coroutines.launch
 
-/** 单章阅读页：库里有正文就直接用，没有则按章节 url 抓取并回填。 */
+/** 单章阅读页：正文懒加载 + 章内字符偏移的保存与恢复。 */
 class ChapterFragment : Fragment() {
 
+    private var scrollView: ScrollView? = null
     private var textView: TextView? = null
     private var bookId: Long = 0L
     private var chapterIndex: Int = 0
+
+    private var pendingOffset = 0
+    private val handler = Handler(Looper.getMainLooper())
+    private val saveTask = Runnable { persistOffset() }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -32,24 +40,37 @@ class ChapterFragment : Fragment() {
         bookId = arguments?.getLong(ARG_BOOK_ID) ?: 0L
         chapterIndex = arguments?.getInt(ARG_INDEX) ?: 0
 
-        val text = view.findViewById<TextView>(R.id.chapter_text)
+        val sv = view as ScrollView
+        scrollView = sv
+        val text = sv.getChildAt(0) as TextView
         textView = text
         text.text = "载入中…"
         refreshStyle()
 
+        sv.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            val layout = text.layout ?: return@setOnScrollChangeListener
+            if (layout.lineCount <= 0) return@setOnScrollChangeListener
+            pendingOffset = layout.getLineStart(layout.getLineForVertical(scrollY))
+            scheduleSave()
+        }
+
+        loadChapter()
+    }
+
+    private fun loadChapter() {
+        val context = context ?: return
         viewLifecycleOwner.lifecycleScope.launch {
-            val database = NeoApp.database(requireContext())
+            val database = NeoApp.database(context)
             val chapter = database.chapterDao().get(bookId, chapterIndex)
             if (chapter == null) {
                 textView?.text = "章节不存在。"
                 return@launch
             }
             if (chapter.content.isNotEmpty()) {
-                textView?.text = chapter.content
+                show(chapter.content)
                 return@launch
             }
-            val url = chapter.url
-            if (url.isEmpty()) {
+            if (chapter.url.isEmpty()) {
                 textView?.text = "本章暂无正文。"
                 return@launch
             }
@@ -64,19 +85,73 @@ class ChapterFragment : Fragment() {
                 textView?.text = "找不到对应的书源。"
                 return@launch
             }
-            runCatching { SourceEngine().content(source, url) }
+            runCatching { SourceEngine().content(source, chapter.url) }
                 .onSuccess { content ->
                     if (content.isBlank()) {
                         textView?.text = "正文为空，可能书源规则已失效。"
                     } else {
                         database.chapterDao().updateContent(bookId, chapterIndex, content)
-                        textView?.text = content
+                        show(content)
                     }
                 }
                 .onFailure { error ->
                     textView?.text = "正文抓取失败：${error.message}"
                 }
         }
+    }
+
+    private fun show(content: String) {
+        val text = textView ?: return
+        text.text = content
+        pendingOffset = 0
+        restoreOffset()
+    }
+
+    /** 只在“上次读到本章”时恢复位置，避免跳章后莫名滚到中间。 */
+    private fun restoreOffset() {
+        val context = context ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val book = NeoApp.database(context).bookDao().get(bookId) ?: return@launch
+            if (book.lastChapter != chapterIndex || book.lastOffset <= 0) return@launch
+            val target = book.lastOffset
+            textView?.post {
+                val text = textView ?: return@post
+                val layout = text.layout ?: return@post
+                val offset = target.coerceIn(0, text.text.length)
+                val line = layout.getLineForOffset(offset)
+                scrollView?.scrollTo(0, layout.getLineTop(line))
+                pendingOffset = offset
+            }
+        }
+    }
+
+    private fun scheduleSave() {
+        handler.removeCallbacks(saveTask)
+        handler.postDelayed(saveTask, 600L)
+    }
+
+    private fun persistOffset() {
+        if (!isAdded) return
+        val context = context ?: return
+        val offset = pendingOffset
+        viewLifecycleOwner.lifecycleScope.launch {
+            runCatching {
+                NeoApp.database(context).bookDao().updateOffset(bookId, offset)
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        handler.removeCallbacks(saveTask)
+        if (isAdded) persistOffset()
+    }
+
+    override fun onDestroyView() {
+        handler.removeCallbacks(saveTask)
+        scrollView = null
+        textView = null
+        super.onDestroyView()
     }
 
     /** 字号、行距、背景变化时由 Activity 调用，不重建页面。 */

@@ -30,6 +30,17 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
             }.filter { it.title.isNotEmpty() && it.bookUrl.isNotEmpty() }
         }
 
+    /** 详情页补简介；没配规则或拓不到就返回 null，不阻断加书架。 */
+    suspend fun info(source: BookSource, bookUrl: String): BookInfo? =
+        withContext(Dispatchers.IO) {
+            if (source.infoIntroRule.isEmpty()) return@withContext null
+            runCatching {
+                val doc = fetch(bookUrl)
+                val intro = RuleParser.value(doc, source.infoIntroRule).trim()
+                if (intro.isEmpty()) null else BookInfo(intro)
+            }.getOrNull()
+        }
+
     suspend fun toc(source: BookSource, bookUrl: String): List<ChapterDraft> =
         withContext(Dispatchers.IO) {
             val doc = fetch(bookUrl)

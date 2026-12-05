@@ -17,5 +17,6 @@ data class BookEntity(
     val lastChapter: Int,
     val progress: Int,
     val updatedAt: Long,
-    val sourceName: String = ""
+    val sourceName: String = "",
+    val lastOffset: Int = 0
 )

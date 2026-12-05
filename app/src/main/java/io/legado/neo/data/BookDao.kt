@@ -21,8 +21,11 @@ interface BookDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(books: List<BookEntity>)
 
-    @Query("UPDATE books SET lastChapter = :chapter, progress = :progress, updatedAt = :time WHERE id = :id")
-    suspend fun updateProgress(id: Long, chapter: Int, progress: Int, time: Long)
+    @Query("UPDATE books SET lastChapter = :chapter, progress = :progress, lastOffset = :offset, updatedAt = :time WHERE id = :id")
+    suspend fun updateReadingState(id: Long, chapter: Int, progress: Int, offset: Int, time: Long)
+
+    @Query("UPDATE books SET lastOffset = :offset WHERE id = :id")
+    suspend fun updateOffset(id: Long, offset: Int)
 
     @Query("DELETE FROM books WHERE id = :id")
     suspend fun delete(id: Long)
