@@ -71,10 +71,12 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.okhttp)
     implementation(libs.jsoup)
+    implementation(libs.gson)
     implementation(libs.coil)
 
     testImplementation(libs.junit4)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp)
     testImplementation(libs.jsoup)
+    testImplementation(libs.gson)
 }
