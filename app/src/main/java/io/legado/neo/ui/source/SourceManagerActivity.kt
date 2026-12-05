@@ -1,0 +1,167 @@
+package io.legado.neo.ui.source
+
+import android.text.InputType
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.lifecycleScope
+import io.legado.neo.R
+import io.legado.neo.data.NeoApp
+import io.legado.neo.data.SourceEntity
+import io.legado.neo.data.source.SourceJson
+import io.legado.neo.data.source.toEntity
+import io.legado.neo.databinding.ActivitySourceManagerBinding
+import kotlinx.coroutines.launch
+
+/** 书源管理：列表 + 粘贴 JSON 导入。 */
+class SourceManagerActivity : androidx.appcompat.app.AppCompatActivity() {
+
+    private lateinit var binding: ActivitySourceManagerBinding
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivitySourceManagerBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        binding.btnBack.setOnClickListener { finish() }
+        binding.btnImport.setOnClickListener { showImportDialog() }
+
+        lifecycleScope.launch {
+            NeoApp.database(this@SourceManagerActivity).sourceDao().observeAll().collect { list ->
+                render(list)
+            }
+        }
+    }
+
+    private fun render(list: List<SourceEntity>) {
+        binding.labelSummary.text = "共 ${list.size} 个书源 · 启用 ${list.count { it.enabled }} 个"
+        binding.sourceList.removeAllViews()
+        if (list.isEmpty()) {
+            binding.sourceList.addView(TextView(this).apply {
+                text = "还没有书源。点右上角「导入」，粘贴 Legado 书源 JSON。"
+                textSize = 13f
+                setTextColor(getColor(R.color.neo_on_surface_variant))
+                setPadding(0, dp(20), 0, 0)
+            })
+            return
+        }
+        list.forEach { binding.sourceList.addView(row(it)) }
+    }
+
+    private fun row(source: SourceEntity): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(14), 0, dp(14))
+            isClickable = true
+            setOnLongClickListener {
+                confirmDelete(source)
+                true
+            }
+        }
+
+        row.addView(TextView(this).apply {
+            text = source.name
+            textSize = 15f
+            setTextColor(getColor(R.color.neo_on_surface))
+        })
+
+        row.addView(TextView(this).apply {
+            text = source.url
+            textSize = 11.5f
+            setTextColor(getColor(R.color.neo_on_surface_variant))
+            setPadding(0, dp(3), 0, 0)
+        })
+
+        val group = source.groupName.ifEmpty { "未分组" }
+        row.addView(TextView(this).apply {
+            text = "$group · 搜索规则 ${if (source.searchListRule.isEmpty()) "缺失" else "已配置"}"
+            textSize = 11.5f
+            setTextColor(getColor(R.color.neo_on_surface_variant))
+            setPadding(0, dp(2), 0, 0)
+        })
+
+        row.addView(View(this).apply {
+            setBackgroundColor(getColor(R.color.neo_surface_sunken))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                topMargin = dp(14)
+            }
+        })
+
+        return row
+    }
+
+    private fun confirmDelete(source: SourceEntity) {
+        AlertDialog.Builder(this)
+            .setTitle("删除书源")
+            .setMessage("${source.name}\n删除后需要通过 JSON 重新导入。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("删除") { _, _ ->
+                lifecycleScope.launch {
+                    NeoApp.database(this@SourceManagerActivity).sourceDao().delete(source.url)
+                    toast("已删除")
+                }
+            }
+            .show()
+    }
+
+    private fun showImportDialog() {
+        val padding = dp(20)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, dp(8), padding, 0)
+        }
+        container.addView(TextView(this).apply {
+            text = "支持单个对象或数组，只读取 bookSourceName / bookSourceUrl / searchUrl / ruleSearch / ruleToc / ruleContent。"
+            textSize = 12f
+            setTextColor(getColor(R.color.neo_on_surface_variant))
+        })
+
+        val input = EditText(this).apply {
+            hint = "{\n  \"bookSourceName\": \"我的书源\",\n  \"bookSourceUrl\": \"https://example.com\",\n  \"searchUrl\": \"/search?key={{key}}\",\n  \"ruleSearch\": { \"bookList\": \"class.book-list@tag.li\" }\n}"
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 8
+            maxLines = 12
+            textSize = 12f
+            setTextColor(getColor(R.color.neo_on_surface))
+            setHintTextColor(getColor(R.color.neo_on_surface_variant))
+            setPadding(0, dp(10), 0, dp(10))
+        }
+        container.addView(
+            ScrollView(this).apply {
+                addView(input)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(220)
+                )
+            }
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("导入书源")
+            .setView(container)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("导入") { _, _ ->
+                val sources = SourceJson.parse(input.text?.toString().orEmpty())
+                if (sources.isEmpty()) {
+                    toast("没有解析到有效书源")
+                    return@setPositiveButton
+                }
+                lifecycleScope.launch {
+                    NeoApp.database(this@SourceManagerActivity).sourceDao()
+                        .upsertAll(sources.map { it.toEntity() })
+                    toast("已导入 ${sources.size} 个书源")
+                }
+            }
+            .show()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun toast(text: String) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+}

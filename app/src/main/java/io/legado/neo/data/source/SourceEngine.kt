@@ -24,7 +24,8 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
                     author = RuleParser.value(item, source.searchAuthorRule).trim(),
                     bookUrl = resolve(source.baseUrl, RuleParser.value(item, source.searchUrlRule)),
                     cover = resolve(source.baseUrl, RuleParser.value(item, source.searchCoverRule)),
-                    source = source.name
+                    source = source.name,
+                    sourceUrl = source.baseUrl.trimEnd('/')
                 )
             }.filter { it.title.isNotEmpty() && it.bookUrl.isNotEmpty() }
         }

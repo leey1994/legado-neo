@@ -22,7 +22,8 @@ data class SearchHit(
     val author: String,
     val bookUrl: String,
     val cover: String,
-    val source: String
+    val source: String,
+    val sourceUrl: String = ""
 )
 
 data class ChapterDraft(

@@ -12,6 +12,7 @@ import io.legado.neo.R
 import io.legado.neo.data.NeoApp
 import io.legado.neo.data.source.SourceEngine
 import io.legado.neo.data.source.SourceRegistry
+import io.legado.neo.data.source.toSource
 import kotlinx.coroutines.launch
 
 /** 单章阅读页：库里有正文就直接用，没有则按章节 url 抓取并回填。 */
@@ -54,7 +55,11 @@ class ChapterFragment : Fragment() {
             }
 
             textView?.text = "正在抓取正文…"
-            val source = SourceRegistry.byName(database.bookDao().get(bookId)?.sourceName)
+            val book = database.bookDao().get(bookId)
+            val stored = book?.sourceName?.let { name ->
+                database.sourceDao().enabled().firstOrNull { it.name == name }
+            }
+            val source = stored?.toSource() ?: SourceRegistry.byName(book?.sourceName)
             if (source == null) {
                 textView?.text = "找不到对应的书源。"
                 return@launch
