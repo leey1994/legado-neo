@@ -5,8 +5,10 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -34,6 +36,7 @@ class ShelfFragment : Fragment() {
     private var allBooks: List<Book> = emptyList()
     private var currentGroup: String = GROUP_ALL
     private var renderedGroups: List<String> = emptyList()
+    private var sortMode: SortMode = SortMode.RECENT
 
     private val adapter = BookAdapter(
         onClick = { book -> openDetail(book) },
@@ -81,7 +84,7 @@ class ShelfFragment : Fragment() {
     private fun rebuildGroups(books: List<Book>) {
         val names = ArrayList<String>()
         names.add(GROUP_ALL)
-        books.map { it.group.ifBlank { "未分组" } }
+        books.map { groupDisplay(it.group) }
             .distinct()
             .sorted()
             .forEach { names.add(it) }
@@ -113,16 +116,28 @@ class ShelfFragment : Fragment() {
 
     private fun applyFilter(group: String) {
         currentGroup = group
-        val list = if (group == GROUP_ALL) allBooks else allBooks.filter { it.group == group }
+        val filtered = if (group == GROUP_ALL) {
+            allBooks
+        } else {
+            allBooks.filter { groupDisplay(it.group) == group }
+        }
+        val list = sort(filtered)
         adapter.submit(list)
         val hasData = list.isNotEmpty()
         listView.visibility = if (hasData) View.VISIBLE else View.GONE
         emptyState.visibility = if (hasData) View.GONE else View.VISIBLE
         countView.text = if (group == GROUP_ALL) {
-            getString(R.string.shelf_all_books_n, list.size)
+            getString(R.string.shelf_all_books_n, list.size) + " · " + sortMode.label
         } else {
-            "$group · ${list.size} 本"
+            "$group · ${list.size} 本 · ${sortMode.label}"
         }
+    }
+
+    private fun sort(books: List<Book>): List<Book> = when (sortMode) {
+        SortMode.RECENT -> books.sortedByDescending { it.updatedAt }
+        SortMode.TITLE -> books.sortedBy { it.title }
+        SortMode.PROGRESS -> books.sortedWith(compareByDescending<Book> { it.progress }.thenBy { it.title })
+        SortMode.ADDED -> books.sortedBy { it.id }
     }
 
     fun scrollToTop() {
@@ -154,11 +169,122 @@ class ShelfFragment : Fragment() {
                 sub = getString(R.string.detail_toc_count_n, book.chapterCount)
             ) { openDetail(book) },
             OptionSheet.Item(getString(R.string.opt_update_toc)) { updateToc(book) },
+            OptionSheet.Item("移动到分组", sub = "当前在「${groupDisplay(book.group)}」") {
+                showMoveToGroup(book)
+            },
             OptionSheet.Item(getString(R.string.opt_cache_all)) { toast("到详情页底部「缓存全部章节」") },
             OptionSheet.Item(getString(R.string.opt_remove), danger = true) { removeBook(book) }
         )
         OptionSheet.show(requireContext(), book.title, book.author + " · " + book.progress + "%", items)
     }
+
+    // ---------- 分组管理 ----------
+
+    private fun showMoveToGroup(book: Book) {
+        val others = allBooks.map { it.group }.distinct().filter { groupDisplay(it) != groupDisplay(book.group) }
+        val items = ArrayList<OptionSheet.Item>()
+        others.forEach { raw ->
+            items.add(OptionSheet.Item(groupDisplay(raw), sub = countIn(raw)) {
+                setGroup(book, raw)
+            })
+        }
+        items.add(OptionSheet.Item("新建分组…") { promptNewGroup { name -> setGroup(book, name) } })
+        items.add(OptionSheet.Item("移回未分组") { setGroup(book, "") })
+        OptionSheet.show(requireContext(), "移动到分组", book.title, items)
+    }
+
+    private fun countIn(raw: String): String = "${allBooks.count { it.group == raw }} 本"
+
+    private fun setGroup(book: Book, raw: String) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            NeoApp.database(requireContext()).bookDao().updateGroup(book.id, raw)
+            toast("「${book.title}」已移到「${groupDisplay(raw)}」")
+        }
+    }
+
+    private fun promptNewGroup(onDone: (String) -> Unit) {
+        val input = EditText(requireContext()).apply {
+            hint = "分组名，例如：在追 / 看完 / 待读"
+            textSize = 15f
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle("新建分组")
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定") { _, _ ->
+                val name = input.text?.toString().orEmpty().trim()
+                if (name.isEmpty()) {
+                    toast("分组名不能为空")
+                    return@setPositiveButton
+                }
+                onDone(name)
+            }
+            .show()
+    }
+
+    private fun showGroupManager() {
+        val raws = allBooks.map { it.group }.distinct()
+        if (raws.isEmpty()) {
+            toast("书架还没有书")
+            return
+        }
+        val items = raws.map { raw ->
+            OptionSheet.Item(groupDisplay(raw), sub = countIn(raw)) { showGroupActions(raw) }
+        }
+        OptionSheet.show(requireContext(), "分组管理", "点一组改名、合并或清空", items)
+    }
+
+    private fun showGroupActions(raw: String) {
+        val others = allBooks.map { it.group }.distinct().filter { it != raw }
+        val items = ArrayList<OptionSheet.Item>()
+        items.add(OptionSheet.Item("重命名") { renameGroup(raw) })
+        if (others.isNotEmpty()) {
+            items.add(OptionSheet.Item("合并到…") { mergeGroup(raw, others) })
+        }
+        items.add(OptionSheet.Item("全部移回未分组", danger = raw.isNotBlank()) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                NeoApp.database(requireContext()).bookDao().renameGroup(raw, "")
+                toast("「${groupDisplay(raw)}」已清空")
+            }
+        })
+        OptionSheet.show(requireContext(), groupDisplay(raw), countIn(raw), items)
+    }
+
+    private fun renameGroup(raw: String) {
+        val input = EditText(requireContext()).apply {
+            setText(groupDisplay(raw))
+            setSelection(text.length)
+            textSize = 15f
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle("重命名分组")
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存") { _, _ ->
+                val name = input.text?.toString().orEmpty().trim()
+                val target = if (name == GROUP_NONE) "" else name
+                if (target == raw) return@setPositiveButton
+                viewLifecycleOwner.lifecycleScope.launch {
+                    NeoApp.database(requireContext()).bookDao().renameGroup(raw, target)
+                    toast("已改名为「${groupDisplay(target)}」")
+                }
+            }
+            .show()
+    }
+
+    private fun mergeGroup(raw: String, targets: List<String>) {
+        val items = targets.map { target ->
+            OptionSheet.Item(groupDisplay(target), sub = countIn(target)) {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    NeoApp.database(requireContext()).bookDao().renameGroup(raw, target)
+                    toast("已合并到「${groupDisplay(target)}」")
+                }
+            }
+        }
+        OptionSheet.show(requireContext(), "合并到", "「${groupDisplay(raw)}」里的书会一起移过去", items)
+    }
+
+    // ---------- 目录更新 / 删除 ----------
 
     /** 重抓目录：已缓存正文按标题沿用，阅读位置跟到新章节下标。 */
     private fun updateToc(book: Book) {
@@ -186,10 +312,12 @@ class ShelfFragment : Fragment() {
         val items = listOf(
             OptionSheet.Item(getString(R.string.group_manage), sub = "当前 ${
                 (renderedGroups.size - 1).coerceAtLeast(0)
-            } 个分组") {
-                toast("分组来自加书时的标记，暂不支持手动改名")
+            } 个分组") { showGroupManager() },
+            OptionSheet.Item(getString(R.string.action_sort), sub = "当前：${sortMode.label}") {
+                sortMode = sortMode.next()
+                applyFilter(currentGroup)
+                toast("排序：${sortMode.label}")
             },
-            OptionSheet.Item(getString(R.string.action_sort)) { toast("按最近阅读排序，无需切换") },
             OptionSheet.Item("导入书架") { toast("本地导入待接入") },
             OptionSheet.Item("查看日志") { toast("构建日志在 ci/last-build.log") }
         )
@@ -200,7 +328,19 @@ class ShelfFragment : Fragment() {
         Toast.makeText(requireContext(), text, Toast.LENGTH_SHORT).show()
     }
 
+    private fun groupDisplay(raw: String): String = raw.ifBlank { GROUP_NONE }
+
+    private enum class SortMode(val label: String) {
+        RECENT("最近阅读"),
+        TITLE("书名"),
+        PROGRESS("进度"),
+        ADDED("添加顺序");
+
+        fun next(): SortMode = entries[(ordinal + 1) % entries.size]
+    }
+
     private companion object {
         const val GROUP_ALL = "全部"
+        const val GROUP_NONE = "未分组"
     }
 }

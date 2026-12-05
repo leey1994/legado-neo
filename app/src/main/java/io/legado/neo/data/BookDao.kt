@@ -30,6 +30,12 @@ interface BookDao {
     @Query("UPDATE books SET sourceName = :source, chapterCount = :chapters, coverUrl = :cover, bookUrl = :bookUrl, updatedAt = :time WHERE id = :id")
     suspend fun updateSource(id: Long, source: String, chapters: Int, cover: String, bookUrl: String, time: Long)
 
+    @Query("UPDATE books SET groupName = :name WHERE id = :id")
+    suspend fun updateGroup(id: Long, name: String)
+
+    @Query("UPDATE books SET groupName = :name WHERE groupName = :old")
+    suspend fun renameGroup(old: String, name: String)
+
     @Query("DELETE FROM books WHERE id = :id")
     suspend fun delete(id: Long)
 
