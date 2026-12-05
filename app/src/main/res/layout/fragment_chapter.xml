@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:scrollbars="none">
+
+    <TextView
+        android:id="@+id/chapter_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/reader_padding_h"
+        android:paddingTop="72dp"
+        android:paddingEnd="@dimen/reader_padding_h"
+        android:paddingBottom="96dp"
+        android:textSize="@dimen/reader_size_def"
+        android:lineSpacingMultiplier="1.85"
+        android:letterSpacing="0.01"
+        android:text="@string/app_name" />
+</ScrollView>

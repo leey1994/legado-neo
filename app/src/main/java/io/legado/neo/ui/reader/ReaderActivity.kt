@@ -1,0 +1,188 @@
+package io.legado.neo.ui.reader
+
+import android.graphics.Color
+import android.os.Bundle
+import android.view.MotionEvent
+import android.view.View
+import android.widget.SeekBar
+import androidx.appcompat.app.AppCompatActivity
+import androidx.viewpager2.widget.ViewPager2
+import io.legado.neo.R
+import io.legado.neo.databinding.ActivityReaderBinding
+import io.legado.neo.ui.shelf.Book
+import io.legado.neo.ui.shelf.SampleBooks
+import io.legado.neo.widget.OptionSheet
+import kotlin.math.abs
+
+/**
+ * 阅读器壳：
+ * - 左右 1/3 点击区切章，中间 1/3 切控制层
+ * - ViewPager2 左右滑动也能切章
+ * - 底部进度拖动跳章
+ */
+class ReaderActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityReaderBinding
+    private lateinit var book: Book
+    private var chapters: List<String> = emptyList()
+    private var chromeVisible = true
+
+    private var downX = 0f
+    private var downY = 0f
+    private var downTime = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityReaderBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        val bookId = intent.getIntExtra(EXTRA_BOOK_ID, 0)
+        val found = SampleBooks.byId(bookId)
+        if (found == null) {
+            finish()
+            return
+        }
+        book = found
+        chapters = SampleBooks.chapters
+
+        binding.readerTitle.text = book.title
+        binding.seekProgress.max = (chapters.size - 1).coerceAtLeast(0)
+
+        installPager(intent.getIntExtra(EXTRA_CHAPTER, 0))
+        applyTheme()
+
+        binding.seekProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser && progress != binding.pager.currentItem) {
+                    binding.pager.setCurrentItem(progress, true)
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+
+        binding.btnBack.setOnClickListener { finish() }
+        binding.btnToc.setOnClickListener { showToc() }
+        binding.btnTocBottom.setOnClickListener { showToc() }
+        binding.btnPrev.setOnClickListener { goTo(binding.pager.currentItem - 1) }
+        binding.btnTheme.setOnClickListener {
+            ReaderTheme.next()
+            applyTheme()
+        }
+        binding.btnSettings.setOnClickListener {
+            OptionSheet.show(
+                this, getString(R.string.reader_settings), "改动即时生效",
+                listOf(
+                    OptionSheet.Item("字号：17sp"),
+                    OptionSheet.Item("行际：1.85"),
+                    OptionSheet.Item("字体：系统"),
+                    OptionSheet.Item("翻页：仿真")
+                )
+            )
+        }
+    }
+
+    private fun installPager(startChapter: Int) {
+        val start = startChapter.coerceIn(0, (chapters.size - 1).coerceAtLeast(0))
+        binding.pager.adapter = ChapterPagerAdapter(this, chapters.size)
+        binding.pager.setCurrentItem(start, false)
+        updateChapterLabel(start)
+
+        binding.pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                updateChapterLabel(position)
+                binding.seekProgress.progress = position
+            }
+        })
+    }
+
+    private fun updateChapterLabel(position: Int) {
+        val total = chapters.size
+        binding.readerChapter.text = chapters.getOrElse(position) { "" }
+        binding.labelProgress.text = "${position + 1}/$total"
+    }
+
+    private fun applyTheme() {
+        val theme = ReaderTheme.current
+        binding.readerRoot.setBackgroundColor(Color.parseColor(theme.bg))
+        binding.readerTitle.setTextColor(Color.parseColor(theme.ink))
+        binding.readerChapter.setTextColor(Color.parseColor(theme.muted))
+        binding.labelProgress.setTextColor(Color.parseColor(theme.muted))
+        binding.btnPrev.setTextColor(Color.parseColor(theme.muted))
+        binding.btnTocBottom.setTextColor(Color.parseColor(theme.muted))
+        binding.btnTheme.setTextColor(Color.parseColor(theme.muted))
+        binding.btnSettings.setTextColor(Color.parseColor(theme.muted))
+
+        // 重建页面，让章节背景与字色同步
+        val position = binding.pager.currentItem
+        binding.pager.adapter = ChapterPagerAdapter(this, chapters.size)
+        binding.pager.setCurrentItem(position, false)
+    }
+
+    private fun showToc() {
+        val items = chapters.mapIndexed { index, title ->
+            OptionSheet.Item(
+                title,
+                sub = if (index == binding.pager.currentItem) "当前章节" else null
+            ) { goTo(index) }
+        }
+        OptionSheet.show(
+            this, getString(R.string.reader_toc),
+            getString(R.string.reader_chapter_count, chapters.size), items
+        )
+    }
+
+    private fun goTo(position: Int) {
+        if (position in chapters.indices) {
+            binding.pager.setCurrentItem(position, true)
+        }
+    }
+
+    private fun toggleChrome() {
+        chromeVisible = !chromeVisible
+        val alpha = if (chromeVisible) 1f else 0f
+        val topShift = if (chromeVisible) 0f else -binding.topBar.height.toFloat()
+        val bottomShift = if (chromeVisible) 0f else binding.bottomBar.height.toFloat()
+
+        binding.topBar.animate().alpha(alpha).translationY(topShift).setDuration(200).start()
+        binding.bottomBar.animate().alpha(alpha).translationY(bottomShift).setDuration(200).start()
+        binding.topBar.isClickable = chromeVisible
+        binding.bottomBar.isClickable = chromeVisible
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.x
+                downY = ev.y
+                downTime = ev.eventTime
+            }
+
+            MotionEvent.ACTION_UP -> {
+                val dx = abs(ev.x - downX)
+                val dy = abs(ev.y - downY)
+                val duration = ev.eventTime - downTime
+                if (dx < 16f && dy < 16f && duration < 350L) {
+                    handleTap(ev.x)
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun handleTap(x: Float) {
+        val width = binding.root.width.toFloat()
+        if (width <= 0f) return
+        when {
+            x < width / 3f -> goTo(binding.pager.currentItem - 1)
+            x > width * 2f / 3f -> goTo(binding.pager.currentItem + 1)
+            else -> toggleChrome()
+        }
+    }
+
+    companion object {
+        const val EXTRA_BOOK_ID = "bookId"
+        const val EXTRA_CHAPTER = "chapter"
+    }
+}
