@@ -3,7 +3,7 @@ package io.legado.neo.data
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-/** 书架条目。接入书源后 id 由 bookUrl 推导，保证同一本书稳定。 */
+/** 书架条目。id 由 bookUrl 推导，保证同一本书稳定。 */
 @Entity(tableName = "books")
 data class BookEntity(
     @PrimaryKey val id: Long,
@@ -18,5 +18,6 @@ data class BookEntity(
     val progress: Int,
     val updatedAt: Long,
     val sourceName: String = "",
-    val lastOffset: Int = 0
+    val lastOffset: Int = 0,
+    val coverUrl: String = ""
 )

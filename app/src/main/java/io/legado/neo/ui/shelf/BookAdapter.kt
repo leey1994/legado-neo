@@ -40,7 +40,7 @@ class BookAdapter(
 
         fun bind(book: Book) {
             val context = itemView.context
-            cover.bind(book.title, book.author, book.startColor, book.endColor)
+            cover.bind(book.title, book.author, book.startColor, book.endColor, book.coverUrl)
             cover.contentDescription =
                 context.getString(R.string.cover_desc, book.title, book.author, book.progress)
             title.text = book.title

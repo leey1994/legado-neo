@@ -6,7 +6,6 @@ import com.google.gson.JsonParser
 
 /**
  * Legado 书源 JSON 导入。只取规则字段，忽略登录 / 脚本 / 并发等运行时配置。
- * 支持单个对象或数组，两者混传时以数组为准。
  */
 object SourceJson {
 
@@ -55,6 +54,7 @@ object SourceJson {
             tocUrlRule = str(toc, "chapterUrl").ifEmpty { "tag.a@abs:href" },
             contentRule = str(content, "content").ifEmpty { "id.content@html" },
             infoIntroRule = str(info, "intro"),
+            infoCoverRule = str(info, "coverUrl"),
             group = str(root, "bookSourceGroup")
         )
     }

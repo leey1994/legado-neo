@@ -45,6 +45,7 @@
     <string name="detail_toc_count_n">共 %1$d 章</string>
     <string name="detail_author">%1$s 著</string>
     <string name="detail_meta">%1$d 章 · 已读 %2$d%%</string>
+    <string name="detail_meta_exact">第 %1$d/%2$d 章 · 第 %3$d/%4$d 段 · 已读 %5$d%%</string>
     <string name="detail_start_reading">开始阅读</string>
 
     <string name="reader_prev">上一章</string>

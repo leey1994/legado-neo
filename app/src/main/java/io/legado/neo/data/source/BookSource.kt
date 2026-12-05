@@ -15,6 +15,7 @@ data class BookSource(
     val tocUrlRule: String = "tag.a@abs:href",
     val contentRule: String = "id.content@html",
     val infoIntroRule: String = "",
+    val infoCoverRule: String = "",
     val group: String = ""
 )
 
@@ -33,7 +34,8 @@ data class ChapterDraft(
 )
 
 data class BookInfo(
-    val intro: String
+    val intro: String,
+    val cover: String = ""
 )
 
 class SourceException(message: String, cause: Throwable? = null) : Exception(message, cause)

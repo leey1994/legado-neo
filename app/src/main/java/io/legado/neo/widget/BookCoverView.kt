@@ -5,15 +5,21 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.View
+import coil.Coil
+import coil.request.ImageRequest
+import coil.request.target
+import kotlin.math.max
 
 /**
- * 自绘书籍封面：渐变底 + 书脊 + 内描边 + 作者 + 最多三行书名。
- * 有真实封面图后，只在此类内部叠加位图与 55% 黑遮罩，外部无需改布局。
+ * 书籍封面：有真实封面图时居中裁剪铺满并叠底部渐变遮罩，否则用渐变占位。
+ * 两种形态都保留书脊、内描边、作者与三行书名截断。
  */
 class BookCoverView @JvmOverloads constructor(
     context: Context,
@@ -22,6 +28,7 @@ class BookCoverView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     private val rect = RectF()
+    private val clipPath = Path()
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val spinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -29,6 +36,7 @@ class BookCoverView @JvmOverloads constructor(
         strokeWidth = dp(1f)
         color = 0x42FFFFFF
     }
+    private val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textSize = dp(14f)
@@ -43,15 +51,54 @@ class BookCoverView @JvmOverloads constructor(
     private var endColor: Int = 0xFF1D2F28.toInt()
     private var bookTitle: String = ""
     private var bookAuthor: String = ""
+    private var coverUrl: String? = null
+    private var coverDrawable: Drawable? = null
 
-    fun bind(title: String, author: String, start: String, end: String) {
+    fun bind(
+        title: String,
+        author: String,
+        start: String,
+        end: String,
+        url: String? = null
+    ) {
         bookTitle = title
         bookAuthor = author
         runCatching {
             startColor = Color.parseColor(start)
             endColor = Color.parseColor(end)
         }
+
+        val normalized = url?.takeIf { it.startsWith("http") }
+        if (normalized != coverUrl) {
+            coverUrl = normalized
+            coverDrawable = null
+            loadCover(normalized)
+        }
         invalidate()
+    }
+
+    private fun loadCover(url: String?) {
+        if (url.isNullOrEmpty()) return
+        val request = ImageRequest.Builder(context)
+            .data(url)
+            .allowHardware(false)
+            .crossfade(true)
+            .target(
+                onSuccess = { drawable ->
+                    if (coverUrl == url) {
+                        coverDrawable = drawable
+                        invalidate()
+                    }
+                },
+                onError = {
+                    if (coverUrl == url) {
+                        coverDrawable = null
+                        invalidate()
+                    }
+                }
+            )
+            .build()
+        runCatching { Coil.imageLoader(context).enqueue(request) }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -63,25 +110,76 @@ class BookCoverView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         if (width == 0 || height == 0) return
 
-        val radius = dp(14f)
         rect.set(0f, 0f, width.toFloat(), height.toFloat())
+        val drawable = coverDrawable
+        if (drawable != null && drawCover(canvas, drawable)) {
+            drawSpine(canvas)
+            drawBorder(canvas)
+        } else {
+            drawGradient(canvas)
+            drawSpine(canvas)
+            drawBorder(canvas)
+            canvas.drawText(bookAuthor, dp(13f), dp(21f), authorPaint)
+        }
+
+        drawTitle(canvas)
+    }
+
+    private fun drawGradient(canvas: Canvas) {
         fillPaint.shader = LinearGradient(
             0f, 0f, width.toFloat(), height.toFloat(),
             startColor, endColor, Shader.TileMode.CLAMP
         )
-        canvas.drawRoundRect(rect, radius, radius, fillPaint)
+        canvas.drawRoundRect(rect, dp(14f), dp(14f), fillPaint)
+    }
 
+    /** 真实封面：圆角裁剪 + centerCrop + 底部渐变遮罩，保证书名可读。 */
+    private fun drawCover(canvas: Canvas, drawable: Drawable): Boolean {
+        val dw = drawable.intrinsicWidth
+        val dh = drawable.intrinsicHeight
+        if (dw <= 0 || dh <= 0) return false
+
+        clipPath.reset()
+        clipPath.addRoundRect(rect, dp(14f), dp(14f), Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(clipPath)
+
+        val scale = max(width.toFloat() / dw, height.toFloat() / dh)
+        val targetWidth = (dw * scale).toInt()
+        val targetHeight = (dh * scale).toInt()
+        canvas.translate((width - targetWidth) / 2f, (height - targetHeight) / 2f)
+        drawable.setBounds(0, 0, targetWidth, targetHeight)
+        drawable.draw(canvas)
+        canvas.restore()
+
+        canvas.save()
+        canvas.clipPath(clipPath)
+        scrimPaint.shader = LinearGradient(
+            0f, height * 0.42f, 0f, height.toFloat(),
+            0x00000000, 0xE6000000.toInt(), Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, height * 0.42f, width.toFloat(), height.toFloat(), scrimPaint)
+        canvas.restore()
+
+        canvas.drawText(bookAuthor, dp(13f), dp(21f), authorPaint)
+        return true
+    }
+
+    private fun drawSpine(canvas: Canvas) {
         val spine = dp(7f)
         canvas.save()
         canvas.clipRect(0f, 0f, spine, height.toFloat())
         canvas.drawRect(0f, 0f, spine, height.toFloat(), spinePaint)
         canvas.restore()
+    }
 
+    private fun drawBorder(canvas: Canvas) {
         rect.inset(dp(7f), dp(7f))
         canvas.drawRoundRect(rect, dp(8f), dp(8f), borderPaint)
+        rect.set(0f, 0f, width.toFloat(), height.toFloat())
+    }
 
-        canvas.drawText(bookAuthor, dp(13f), dp(21f), authorPaint)
-
+    private fun drawTitle(canvas: Canvas) {
         val padding = dp(13f)
         val maxWidth = width - padding * 2
         if (maxWidth <= 0) return

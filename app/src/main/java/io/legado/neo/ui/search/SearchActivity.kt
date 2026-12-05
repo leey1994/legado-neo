@@ -22,7 +22,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** 搜索：多书源并发 → 去重合并 → 加书架（连同目录与简介落库）。 */
+/** 搜索：多书源并发 → 去重合并 → 加书架（连同目录、简介与封面落库）。 */
 class SearchActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySearchBinding
@@ -124,6 +124,7 @@ class SearchActivity : AppCompatActivity() {
             val bookId = hit.bookUrl.hashCode().toLong() and 0xFFFFFFFFL
             val intro = info?.intro?.takeIf { it.length >= 12 }
                 ?: "来自${hit.source}。目录已抓取 ${toc.size} 章，正文打开时按需加载。"
+            val cover = info?.cover?.takeIf { it.isNotEmpty() } ?: hit.cover
 
             database.bookDao().upsertAll(
                 listOf(
@@ -139,7 +140,8 @@ class SearchActivity : AppCompatActivity() {
                         lastChapter = 0,
                         progress = 0,
                         updatedAt = System.currentTimeMillis(),
-                        sourceName = source.name
+                        sourceName = source.name,
+                        coverUrl = cover
                     )
                 )
             )
@@ -160,7 +162,7 @@ class SearchActivity : AppCompatActivity() {
         }
     }
 
-    /** 根据书名稳定取一个封面配色，避免全部一个色。 */
+    /** 稳定取封面配色，避免全部一个色。 */
     private fun colorFor(seed: Long): String {
         val palette = listOf("#4B6A5C", "#C08A5A", "#6F89AD", "#A87B8C", "#8F8F5C", "#5B9490", "#7A6FA8")
         return palette[((seed % palette.size) + palette.size).toInt() % palette.size]

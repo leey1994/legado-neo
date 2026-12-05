@@ -13,7 +13,8 @@ data class Book(
     val endColor: String,
     val intro: String,
     val chapterCount: Int,
-    val lastChapter: Int = 0
+    val lastChapter: Int = 0,
+    val coverUrl: String = ""
 )
 
 fun BookEntity.toBook(): Book = Book(
@@ -26,10 +27,11 @@ fun BookEntity.toBook(): Book = Book(
     endColor = endColor,
     intro = intro,
     chapterCount = chapterCount,
-    lastChapter = lastChapter
+    lastChapter = lastChapter,
+    coverUrl = coverUrl
 )
 
-/** 过渡期示例数据，仅用于首次启动向 Room 播种子；接入书源后删除。 */
+/** 过渡期示例数据，仅用于首次启动向 Room 播种子；接入完整书源库后删除。 */
 object SampleBooks {
 
     val chapters: List<String> = listOf(

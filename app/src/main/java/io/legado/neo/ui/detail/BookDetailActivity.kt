@@ -44,18 +44,24 @@ class BookDetailActivity : AppCompatActivity() {
             }
             val ui = entity.toBook()
             book = ui
-            bind(ui, database.chapterDao().head(id, 4))
+            val currentChapter = database.chapterDao().get(id, entity.lastChapter)
+            bind(ui, database.chapterDao().head(id, 4), entity.lastOffset, currentChapter)
         }
     }
 
-    private fun bind(ui: Book, toc: List<ChapterEntity>) {
+    private fun bind(
+        ui: Book,
+        toc: List<ChapterEntity>,
+        offset: Int,
+        current: ChapterEntity?
+    ) {
         binding.detailTitle.text = ui.title
         binding.detailAuthor.text = getString(R.string.detail_author, ui.author)
-        binding.detailMeta.text = getString(R.string.detail_meta, ui.chapterCount, ui.progress)
         binding.detailProgress.setProgressCompat(ui.progress, false)
         binding.detailIntro.text = ui.intro
         binding.detailTocCount.text = getString(R.string.detail_toc_count_n, ui.chapterCount)
-        binding.detailCover.bind(ui.title, ui.author, ui.startColor, ui.endColor)
+        binding.detailCover.bind(ui.title, ui.author, ui.startColor, ui.endColor, ui.coverUrl)
+        binding.detailMeta.text = metaText(ui, offset, current)
 
         binding.btnRead.setOnClickListener { openReader(ui.lastChapter) }
         binding.btnRead.text = if (ui.lastChapter > 0) {
@@ -66,6 +72,36 @@ class BookDetailActivity : AppCompatActivity() {
 
         binding.detailTocList.removeAllViews()
         toc.forEach { chapter -> binding.detailTocList.addView(chapterRow(chapter)) }
+    }
+
+    /** 有正文时给出“第 N/M 章 · 第 P/Q 段 · 已读 x%”，否之退化为章级进度。 */
+    private fun metaText(ui: Book, offset: Int, current: ChapterEntity?): String {
+        val content = current?.content.orEmpty()
+        if (content.isBlank()) {
+            return getString(R.string.detail_meta, ui.chapterCount, ui.progress)
+        }
+        val paragraphs = content.split("\n\n").filter { it.isNotBlank() }
+        if (paragraphs.isEmpty()) {
+            return getString(R.string.detail_meta, ui.chapterCount, ui.progress)
+        }
+        var consumed = 0
+        var paragraphIndex = 0
+        for ((index, paragraph) in paragraphs.withIndex()) {
+            consumed += paragraph.length + 2
+            if (offset < consumed) {
+                paragraphIndex = index
+                break
+            }
+            paragraphIndex = index
+        }
+        return getString(
+            R.string.detail_meta_exact,
+            ui.lastChapter + 1,
+            ui.chapterCount,
+            paragraphIndex + 1,
+            paragraphs.size,
+            ui.progress
+        )
     }
 
     private fun chapterRow(chapter: ChapterEntity): View {
