@@ -6,7 +6,10 @@ import androidx.fragment.app.Fragment
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import io.legado.neo.R
 import io.legado.neo.ui.PlaceholderFragment
+import io.legado.neo.ui.discover.DiscoverFragment
+import io.legado.neo.ui.me.MeFragment
 import io.legado.neo.ui.shelf.ShelfFragment
+import io.legado.neo.ui.subs.SubsFragment
 
 /**
  * 全局壳：四个一级 Tab（书架 / 发现 / 订阅 / 我的）。
@@ -23,10 +26,10 @@ class MainActivity : AppCompatActivity() {
 
         nav.setOnItemSelectedListener { item ->
             when (item.itemId) {
-                R.id.tab_shelf -> switchTo(TAG_SHELF, getString(R.string.tab_shelf))
-                R.id.tab_discover -> switchTo(TAG_DISCOVER, getString(R.string.tab_discover))
-                R.id.tab_subs -> switchTo(TAG_SUBS, getString(R.string.tab_subs))
-                R.id.tab_me -> switchTo(TAG_ME, getString(R.string.tab_me))
+                R.id.tab_shelf -> switchTo(TAG_SHELF)
+                R.id.tab_discover -> switchTo(TAG_DISCOVER)
+                R.id.tab_subs -> switchTo(TAG_SUBS)
+                R.id.tab_me -> switchTo(TAG_ME)
                 else -> return@setOnItemSelectedListener false
             }
             true
@@ -43,14 +46,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun switchTo(tag: String, title: String) {
+    private fun switchTo(tag: String) {
         val fm = supportFragmentManager
         val tx = fm.beginTransaction()
 
         val existing = fm.findFragmentByTag(tag)
         val target: Fragment
         if (existing == null) {
-            target = if (tag == TAG_SHELF) ShelfFragment() else PlaceholderFragment.newInstance(title)
+            target = createFragment(tag)
             tx.add(R.id.container, target, tag)
         } else {
             target = existing
@@ -65,6 +68,14 @@ class MainActivity : AppCompatActivity() {
             tx.show(target)
         }
         tx.commitNow()
+    }
+
+    private fun createFragment(tag: String): Fragment = when (tag) {
+        TAG_SHELF -> ShelfFragment()
+        TAG_DISCOVER -> DiscoverFragment()
+        TAG_SUBS -> SubsFragment()
+        TAG_ME -> MeFragment()
+        else -> PlaceholderFragment.newInstance(tag)
     }
 
     companion object {

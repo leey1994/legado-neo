@@ -29,4 +29,7 @@ interface ChapterDao {
 
     @Query("UPDATE chapters SET content = :content WHERE bookId = :bookId AND chapterIndex = :index")
     suspend fun updateContent(bookId: Long, index: Int, content: String)
+
+    @Query("UPDATE chapters SET content = ''")
+    suspend fun clearContents(): Int
 }
