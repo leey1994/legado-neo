@@ -21,8 +21,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** 搜索：多书源并发 → 去重合并 → 翻页追加 → 加书架（连目录 / 简介 / 封面落库）。 */
+/** 搜索：多书源并发（单源超时隔离）→ 去重合并 → 翻页追加 → 加书架。 */
 class SearchActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySearchBinding
@@ -101,7 +102,7 @@ class SearchActivity : AppCompatActivity() {
         loading = true
         binding.progress.visibility = View.VISIBLE
         binding.btnMore.visibility = View.GONE
-        binding.labelStatus.text = if (reset) "搜索中：$keyword" else "加载第 $page 页…"
+        binding.labelStatus.text = if (reset) "搜索中:$keyword" else "加载第 $page 页…"
 
         lifecycleScope.launch {
             val sources = NeoApp.database(this@SearchActivity).sourceDao().enabled().map { it.toSource() }
@@ -112,17 +113,27 @@ class SearchActivity : AppCompatActivity() {
                 return@launch
             }
 
-            val lists = coroutineScope {
+            // 每源独立超时：一个站卡住不该拖住整次搜索
+            val outcomes = coroutineScope {
                 sources.map { source ->
                     async {
-                        runCatching { engine.search(source, keyword, page) }.getOrDefault(emptyList())
+                        val outcome = runCatching {
+                            withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
+                                engine.search(source, keyword, page)
+                            }
+                        }
+                        SourceOutcome(
+                            name = source.name,
+                            hits = outcome.getOrNull(),
+                            error = outcome.exceptionOrNull()?.message
+                        )
                     }
                 }.awaitAll()
             }
 
             val keys = shown.map { keyOf(it) }.toMutableSet()
             var added = 0
-            for (hit in lists.flatten()) {
+            for (hit in outcomes.flatMap { it.hits.orEmpty() }) {
                 if (hit.title.isEmpty()) continue
                 val key = keyOf(hit)
                 if (keys.contains(key)) continue
@@ -134,16 +145,22 @@ class SearchActivity : AppCompatActivity() {
 
             loading = false
             binding.progress.visibility = View.GONE
+            val failures = outcomes.count { it.hits == null }
+            val failedNames = outcomes.filter { it.hits == null }.map { it.name }.take(3)
+            val suffix = if (failures == 0) "" else " · $failures 源失败（${
+                failedNames.joinToString("、")
+            }${if (failures > 3) " 等" else ""}）"
+
             if (added > 0) {
                 binding.btnMore.visibility = View.VISIBLE
                 binding.btnMore.text = "继续搜索（第 ${page + 1} 页）"
                 binding.labelStatus.text =
-                    "$keyword · ${sources.size} 源 · 第 $page 页 · 新增 $added 条 · 共 ${shown.size} 条"
+                    "$keyword · ${sources.size} 源 · 第 $page 页 · 新增 $added 条 · 共 ${shown.size} 条$suffix"
             } else if (page > 1) {
-                binding.labelStatus.text = "$keyword · 第 $page 页无新结果，已到底"
+                binding.labelStatus.text = "$keyword · 第 $page 页无新结果，已到底$suffix"
                 toast("没有更多结果了")
             } else {
-                binding.labelStatus.text = "$keyword · ${sources.size} 个书源均无结果"
+                binding.labelStatus.text = "$keyword · ${sources.size} 个书源均无结果$suffix"
             }
         }
     }
@@ -160,7 +177,7 @@ class SearchActivity : AppCompatActivity() {
                 ?: enabled.firstOrNull { it.name == hit.source }
             if (sourceEntity == null) {
                 binding.progress.visibility = View.GONE
-                toast("找不到书源：${hit.source}")
+                toast("找不到书源:${hit.source}")
                 return@launch
             }
 
@@ -205,7 +222,7 @@ class SearchActivity : AppCompatActivity() {
             )
 
             binding.progress.visibility = View.GONE
-            toast("已加入书架：${hit.title}（${toc.size} 章）")
+            toast("已加入书架:${hit.title}（${toc.size} 章）")
         }
     }
 
@@ -217,5 +234,16 @@ class SearchActivity : AppCompatActivity() {
 
     private fun toast(text: String) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+
+    /** 单源搜索结果：hits 为 null 表示超时或请求失败。 */
+    private data class SourceOutcome(
+        val name: String,
+        val hits: List<SearchHit>?,
+        val error: String?
+    )
+
+    private companion object {
+        const val SOURCE_TIMEOUT_MS = 12_000L
     }
 }
