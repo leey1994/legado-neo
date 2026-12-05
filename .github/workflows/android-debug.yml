@@ -24,6 +24,13 @@ jobs:
     name: assembleDebug
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # Runner 解析插件偶发抽风，拉长超时 + 多次重试，不把网络抖动当代码错误
+      GRADLE_OPTS: >-
+        -Dorg.gradle.internal.http.connectionTimeout=60000
+        -Dorg.gradle.internal.http.socketTimeout=60000
+        -Dorg.gradle.internal.repository.max.retries=5
+        -Dorg.gradle.internal.repository.initial.backoff=3000
 
     steps:
       - name: Checkout
@@ -42,12 +49,12 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
           ls "$ANDROID_HOME" 2>/dev/null || ls /usr/local/lib/android/sdk
-          curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          curl -sSL --retry 3 --retry-delay 5 -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
           sudo unzip -q /tmp/gradle.zip -d /opt
           echo "/opt/gradle-8.9/bin" >> "$GITHUB_PATH"
           /opt/gradle-8.9/bin/gradle --version | head -5
 
-      # 规则解析器等纯 JVM 逻辑先跑单测，失败即停在 CI，不必等 APK
+      # 规则解析器等纯 JVM 逻辑先跑单测，失败即停，不必等 APK
       - name: Run unit tests
         run: |
           set -o pipefail
@@ -59,6 +66,7 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee build.log
 
+      # 依赖解析失败多为 runner 网络抖动，重试三次再判死
       - name: Build debug APK
         run: |
           set -o pipefail
@@ -68,7 +76,19 @@ jobs:
             export ANDROID_SDK_ROOT="$ANDROID_HOME"
           fi
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          for attempt in 1 2 3; do
+            echo "::group::assembleDebug attempt $attempt"
+            if gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log; then
+              echo "::endgroup::"
+              echo "build ok on attempt $attempt"
+              exit 0
+            fi
+            echo "::endgroup::"
+            echo "attempt $attempt failed, waiting before retry"
+            sleep 20
+          done
+          echo "build failed after 3 attempts"
+          exit 1
 
       - name: Collect APK
         run: |

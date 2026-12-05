@@ -14,6 +14,7 @@ import androidx.viewpager2.widget.ViewPager2
 import io.legado.neo.R
 import io.legado.neo.data.ChapterEntity
 import io.legado.neo.data.NeoApp
+import io.legado.neo.data.NeoDatabase
 import io.legado.neo.data.source.BookSource
 import io.legado.neo.data.source.SourceEngine
 import io.legado.neo.data.toSource
@@ -37,7 +38,10 @@ class ReaderActivity : AppCompatActivity() {
 
     private var tts: TextToSpeech? = null
     private var speaking = false
-    private var autoAdvance = false
+
+    /** 自动续读时预期的页下标；onPageSelected 命中它才继续朗读。 */
+    private var pendingAutoIndex = -1
+
     private val sourceEngine = SourceEngine()
     private val prefetching = mutableSetOf<Int>()
 
@@ -119,10 +123,11 @@ class ReaderActivity : AppCompatActivity() {
                 saveState(position)
                 prefetch(position)
 
-                if (autoAdvance) {
-                    autoAdvance = false
+                if (position == pendingAutoIndex) {
+                    pendingAutoIndex = -1
                     continueSpeaking(position)
                 } else {
+                    pendingAutoIndex = -1
                     stopSpeaking()
                 }
             }
@@ -237,7 +242,7 @@ class ReaderActivity : AppCompatActivity() {
         return text
     }
 
-    private suspend fun currentSource(database: io.legado.neo.data.NeoDatabase): BookSource? {
+    private suspend fun currentSource(database: NeoDatabase): BookSource? {
         val book = database.bookDao().get(bookId) ?: return null
         return database.sourceDao().enabled()
             .firstOrNull { it.name == book.sourceName }?.toSource()
@@ -283,10 +288,9 @@ class ReaderActivity : AppCompatActivity() {
             toast("已读完最后一章")
             return
         }
-        autoAdvance = true
-        binding.pager.setCurrentItem(next, true)
-        // 若页码变化没触发回调（极端情况），凉一下补一次
-        binding.pager.post { autoAdvance = false }
+        pendingAutoIndex = next
+        // 直接跳页不带动画：平滑滚动会让 onPageSelected 晚到，反而容易被误判为手动翻页
+        binding.pager.setCurrentItem(next, false)
     }
 
     /** 自动切章后继续朗读新章。 */
@@ -351,8 +355,8 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun stopSpeaking() {
+        pendingAutoIndex = -1
         if (!speaking) return
-        autoAdvance = false
         tts?.stop()
         setSpeaking(false)
     }
