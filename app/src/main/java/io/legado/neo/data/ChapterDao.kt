@@ -12,6 +12,9 @@ interface ChapterDao {
     @Query("SELECT * FROM chapters WHERE bookId = :bookId ORDER BY chapterIndex")
     fun observeByBook(bookId: Long): Flow<List<ChapterEntity>>
 
+    @Query("SELECT * FROM chapters WHERE bookId = :bookId ORDER BY chapterIndex")
+    suspend fun all(bookId: Long): List<ChapterEntity>
+
     @Query("SELECT * FROM chapters WHERE bookId = :bookId ORDER BY chapterIndex LIMIT :limit")
     suspend fun head(bookId: Long, limit: Int): List<ChapterEntity>
 

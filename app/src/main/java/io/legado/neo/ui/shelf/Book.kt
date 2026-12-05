@@ -1,8 +1,10 @@
 package io.legado.neo.ui.shelf
 
-/** 首屏用的本地示例数据；接入 Room 后整体删除。 */
+import io.legado.neo.data.BookEntity
+
+/** 界面层书籍模型，与数据库实体解耦。 */
 data class Book(
-    val id: Int,
+    val id: Long,
     val title: String,
     val author: String,
     val group: String,
@@ -10,9 +12,24 @@ data class Book(
     val startColor: String,
     val endColor: String,
     val intro: String,
-    val chapterCount: Int
+    val chapterCount: Int,
+    val lastChapter: Int = 0
 )
 
+fun BookEntity.toBook(): Book = Book(
+    id = id,
+    title = title,
+    author = author,
+    group = groupName,
+    progress = progress,
+    startColor = startColor,
+    endColor = endColor,
+    intro = intro,
+    chapterCount = chapterCount,
+    lastChapter = lastChapter
+)
+
+/** 过渡期示例数据，仅用于首次启动向 Room 播种子；接入书源后删除。 */
 object SampleBooks {
 
     val chapters: List<String> = listOf(
@@ -73,12 +90,6 @@ object SampleBooks {
         )
     )
 
-    fun byGroup(group: String?): List<Book> =
-        if (group.isNullOrEmpty() || group == "全部") all else all.filter { it.group == group }
-
-    fun byId(id: Int): Book? = all.firstOrNull { it.id == id }
-
-    /** 生成演示正文；接入章节表后删除。 */
     fun chapterText(chapterIndex: Int): String {
         val paragraphs = listOf(
             "雨停在子夜。长街的石板还浸着水，灯影被拉得很长，一直铺到巷子尽头那扇半掩的木门前。",

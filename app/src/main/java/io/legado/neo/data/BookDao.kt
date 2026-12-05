@@ -24,6 +24,9 @@ interface BookDao {
     @Query("UPDATE books SET lastChapter = :chapter, progress = :progress, updatedAt = :time WHERE id = :id")
     suspend fun updateProgress(id: Long, chapter: Int, progress: Int, time: Long)
 
+    @Query("DELETE FROM books WHERE id = :id")
+    suspend fun delete(id: Long)
+
     @Query("SELECT COUNT(*) FROM books")
     suspend fun count(): Int
 }

@@ -6,26 +6,26 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.SeekBar
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
 import io.legado.neo.R
+import io.legado.neo.data.ChapterEntity
+import io.legado.neo.data.NeoApp
 import io.legado.neo.databinding.ActivityReaderBinding
-import io.legado.neo.ui.shelf.Book
-import io.legado.neo.ui.shelf.SampleBooks
 import io.legado.neo.widget.OptionSheet
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
  * 阅读器壳：
  * - 左右 1/3 点击切章，中间 1/3 切控制层
- * - ViewPager2 左右滑动也能切章
- * - 控制层隐藏时置 INVISIBLE，避免不可见按钮吃点击
- * - 字号 / 行距 / 背景 / 阅读进度均持久化
+ * - 章节正文、目录、进度全部来自 Room
  */
 class ReaderActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityReaderBinding
-    private lateinit var book: Book
-    private var chapters: List<String> = emptyList()
+    private var bookId: Long = 0L
+    private var chapters: List<ChapterEntity> = emptyList()
     private var chromeVisible = true
 
     private var downX = 0f
@@ -37,33 +37,9 @@ class ReaderActivity : AppCompatActivity() {
         binding = ActivityReaderBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val found = SampleBooks.byId(intent.getIntExtra(EXTRA_BOOK_ID, 0))
-        if (found == null) {
-            finish()
-            return
-        }
-        book = found
-        chapters = SampleBooks.chapters
-        ReaderTheme.load(this)
-
-        binding.readerTitle.text = book.title
-        binding.seekProgress.max = (chapters.size - 1).coerceAtLeast(0)
-
+        bookId = intent.getLongExtra(EXTRA_BOOK_ID, 0L)
         val explicit = intent.getIntExtra(EXTRA_CHAPTER, -1)
-        val start = if (explicit >= 0) explicit else ReaderPrefs.chapter(this, book.id)
-        installPager(start)
-        applyTheme()
-
-        binding.seekProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser && progress != binding.pager.currentItem) {
-                    binding.pager.setCurrentItem(progress, true)
-                }
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-        })
+        ReaderTheme.load(this)
 
         binding.btnBack.setOnClickListener { finish() }
         binding.btnToc.setOnClickListener { showToc() }
@@ -76,11 +52,44 @@ class ReaderActivity : AppCompatActivity() {
         binding.btnSettings.setOnClickListener {
             ReaderSettingsSheet.show(this) { applyTypography() }
         }
+        binding.seekProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser && progress != binding.pager.currentItem) {
+                    binding.pager.setCurrentItem(progress, true)
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+
+        load(explicit)
+    }
+
+    private fun load(explicit: Int) {
+        lifecycleScope.launch {
+            val database = NeoApp.database(this@ReaderActivity)
+            val book = database.bookDao().get(bookId)
+            if (book == null) {
+                finish()
+                return@launch
+            }
+            val list = database.chapterDao().all(bookId)
+            if (list.isEmpty()) {
+                finish()
+                return@launch
+            }
+            chapters = list
+            binding.readerTitle.text = book.title
+            binding.seekProgress.max = chapters.size - 1
+            installPager(if (explicit >= 0) explicit else book.lastChapter)
+            applyTheme()
+        }
     }
 
     private fun installPager(startChapter: Int) {
-        val start = startChapter.coerceIn(0, (chapters.size - 1).coerceAtLeast(0))
-        binding.pager.adapter = ChapterPagerAdapter(this, chapters.size)
+        val start = startChapter.coerceIn(0, chapters.size - 1)
+        binding.pager.adapter = ChapterPagerAdapter(this, bookId, chapters.size)
         binding.pager.setCurrentItem(start, false)
         updateChapterLabel(start)
 
@@ -88,18 +97,26 @@ class ReaderActivity : AppCompatActivity() {
             override fun onPageSelected(position: Int) {
                 updateChapterLabel(position)
                 binding.seekProgress.progress = position
-                ReaderPrefs.saveChapter(this@ReaderActivity, book.id, position)
+                saveProgress(position)
             }
         })
     }
 
-    private fun updateChapterLabel(position: Int) {
-        val total = chapters.size
-        binding.readerChapter.text = chapters.getOrElse(position) { "" }
-        binding.labelProgress.text = "${position + 1}/$total"
+    private fun saveProgress(position: Int) {
+        if (chapters.isEmpty()) return
+        val percent = ((position + 1) * 100) / chapters.size
+        lifecycleScope.launch {
+            NeoApp.database(this@ReaderActivity).bookDao()
+                .updateProgress(bookId, position, percent, System.currentTimeMillis())
+        }
     }
 
-    /** 背景或主题变化：重设控制层配色，并重建页面让章节底色同步。 */
+    private fun updateChapterLabel(position: Int) {
+        binding.readerChapter.text = chapters.getOrNull(position)?.title ?: ""
+        binding.labelProgress.text = "${position + 1}/${chapters.size}"
+    }
+
+    /** 背景变化：重设控制层配色，并重建页面让章节底色同步。 */
     private fun applyTheme() {
         val theme = ReaderTheme.current
         binding.readerRoot.setBackgroundColor(Color.parseColor(theme.bg))
@@ -111,8 +128,9 @@ class ReaderActivity : AppCompatActivity() {
         binding.btnTheme.setTextColor(Color.parseColor(theme.muted))
         binding.btnSettings.setTextColor(Color.parseColor(theme.muted))
 
+        if (chapters.isEmpty()) return
         val position = binding.pager.currentItem
-        binding.pager.adapter = ChapterPagerAdapter(this, chapters.size)
+        binding.pager.adapter = ChapterPagerAdapter(this, bookId, chapters.size)
         binding.pager.setCurrentItem(position, false)
     }
 
@@ -124,15 +142,18 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showToc() {
-        val items = chapters.mapIndexed { index, title ->
+        if (chapters.isEmpty()) return
+        val items = chapters.map { chapter ->
             OptionSheet.Item(
-                title,
-                sub = if (index == binding.pager.currentItem) "当前章节" else null
-            ) { goTo(index) }
+                chapter.title,
+                sub = if (chapter.chapterIndex == binding.pager.currentItem) "当前章节" else null
+            ) { goTo(chapter.chapterIndex) }
         }
         OptionSheet.show(
-            this, getString(R.string.reader_toc),
-            getString(R.string.reader_chapter_count, chapters.size), items
+            this,
+            getString(R.string.reader_toc),
+            getString(R.string.reader_chapter_count, chapters.size),
+            items
         )
     }
 
@@ -186,8 +207,6 @@ class ReaderActivity : AppCompatActivity() {
     private fun handleTap(x: Float, y: Float) {
         val width = binding.root.width.toFloat()
         if (width <= 0f) return
-
-        // 控制层区域内的点击交给控件自己处理
         if (binding.topBar.visibility == View.VISIBLE && y <= binding.topBar.bottom) return
         if (binding.bottomBar.visibility == View.VISIBLE && y >= binding.bottomBar.top) return
 
