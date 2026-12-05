@@ -1,7 +1,6 @@
 package io.legado.neo.data.source
 
 import android.util.Log
-import com.google.gson.JsonParser
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -22,7 +21,7 @@ import java.util.zip.GZIPInputStream
 /**
  * 书源规则里的 `@js:` / `{{...}}` 执行器。基于 Rhino（纯解释模式，Android 上不能生成字节码）。
  *
- * 只实现书源作者最常用的一层 Java 接口（ajax / get / post / base64 / md5 / timeFormat），
+ * 只实现书源作者最常用的一层 Java 接口（ajax / get / post / base64 / md5 / timeFormat / cookie），
  * 不追求完整复刻 Legado 的 JS 沙箱；调用不到的函数返回 null，规则降级为空串而不是崩溃。
  */
 object JsRuntime {
@@ -48,6 +47,7 @@ object JsRuntime {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .followRedirects(true)
+            .cookieJar(CookieStore)
             .build()
     }
 
@@ -74,7 +74,7 @@ object JsRuntime {
         }
     }
 
-    /** 把 `{{表达式}}` 替换成求值结果；表达式里可用 key / page / baseUrl / source。 */
+    /** 把 `{{表达式}}` 替换成求值结果；表达式里可用 key / page / baseUrl / source / cookie。 */
     fun interpolate(text: String, env: Env): String {
         if (!text.contains("{{")) return text
         return INTERPOLATION.replace(text) { match ->
@@ -98,10 +98,15 @@ object JsRuntime {
         ScriptableObject.putProperty(source, "getKey", fn { null })
         ScriptableObject.putProperty(scope, "source", source)
 
-        // cookie 目前不持久化（未做 CookieJar），先给一个空实现避免规则报错
+        // cookie 现在有真实现：按 host 持久化，登录态能跨次请求延续
         val cookie = cx.newObject(scope)
-        ScriptableObject.putProperty(cookie, "getCookie", fn { _ -> "" })
-        ScriptableObject.putProperty(cookie, "setCookie", fn { null })
+        ScriptableObject.putProperty(cookie, "getCookie", fn { args ->
+            CookieStore.header(arg(args, 0).ifEmpty { env.baseUrl })
+        })
+        ScriptableObject.putProperty(cookie, "setCookie", fn { args ->
+            CookieStore.setCookie(arg(args, 0).ifEmpty { env.baseUrl }, arg(args, 1))
+            null
+        })
         ScriptableObject.putProperty(scope, "cookie", cookie)
 
         ScriptableObject.putProperty(scope, "java", javaBridge(cx, scope))
@@ -134,12 +139,8 @@ object JsRuntime {
             val pattern = arg(args, 1).ifEmpty { "yyyy/MM/dd HH:mm" }
             runCatching { SimpleDateFormat(pattern).format(Date(millis)) }.getOrDefault("")
         }
-        put("htmlFormat") { args ->
-            org.jsoup.Jsoup.parse(arg(args, 0)).text()
-        }
-        put("urlEncode") { args ->
-            java.net.URLEncoder.encode(arg(args, 0), "UTF-8")
-        }
+        put("htmlFormat") { args -> org.jsoup.Jsoup.parse(arg(args, 0)).text() }
+        put("urlEncode") { args -> java.net.URLEncoder.encode(arg(args, 0), "UTF-8") }
         put("log") { args ->
             Log.d(TAG, arg(args, 0))
             null
@@ -185,16 +186,6 @@ object JsRuntime {
         }.getOrDefault(bytes)
     }
 
-    /** 把 JSON 原文包成 JS 对象字面量，供 `$.` / `JSON.parse` 类规则使用。 */
-    fun asJsonLiteral(raw: String): String {
-        val text = raw.trim()
-        if (text.isEmpty()) return "{}"
-        return runCatching {
-            JsonParser.parseString(text)
-            text
-        }.getOrDefault("{}")
-    }
-
     private fun arg(args: Array<out Any?>, index: Int): String {
         val value = args.getOrNull(index) ?: return ""
         return when (value) {
@@ -214,15 +205,4 @@ object JsRuntime {
 
             override fun getFunctionName(): String = "legado"
         }
-
-    private class LambdaFunction(private val body: (Array<out Any?>) -> Any?) : BaseFunction() {
-        override fun call(
-            cx: Context,
-            scope: Scriptable,
-            thisObj: Scriptable?,
-            args: Array<out Any?>
-        ): Any? = body(args)
-
-        override fun getFunctionName(): String = "legado"
-    }
 }
