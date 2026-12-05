@@ -9,6 +9,9 @@ import org.jsoup.nodes.TextNode
 /**
  * Legado 风格规则的本地实现（覆盖真实书源里最常用的一层）。
  * 详细语法说明见 docs/39-rule-json-and-composition.md。
+ *
+ * 2026-12 起支持 `@js:` 后缀与 `{{ }}` 插值（见 docs/52）；两者都需在外面把 Env 传进来，
+ * 不传就是空环境，旧的调用方式仍然能编过。
  */
 object RuleParser {
 
@@ -25,13 +28,31 @@ object RuleParser {
     fun isTerminal(segment: String): Boolean =
         segment in TERMINALS || segment.startsWith("attr(")
 
-    fun value(root: Any, rule: String): String {
+    fun value(root: Any, rule: String): String = value(root, rule, JsRuntime.Env())
+
+    fun value(root: Any, rule: String, env: JsRuntime.Env): String {
         val trimmed = rule.trim()
         if (trimmed.isEmpty()) return ""
 
+        // @js: 可能是整条规则，也可能是最后一层变换（class.list@tag.a@text@js:result.trim()）
+        val jsAt = trimmed.indexOf("@js:")
+        if (jsAt == 0) {
+            return JsRuntime.eval(trimmed.removePrefix("@js:"), env)
+        }
+        if (jsAt > 0) {
+            val head = trimmed.substring(0, jsAt).trim().removeSuffix("@").trim()
+            val base = value(root, head, env)
+            return JsRuntime.eval(trimmed.substring(jsAt + 4), env.copy(result = base))
+        }
+
+        if (trimmed.contains("{{")) {
+            val expanded = JsRuntime.interpolate(trimmed, env).trim()
+            if (expanded != trimmed) return value(root, expanded, env)
+        }
+
         val merged = split(trimmed, "&&")
         if (merged.size > 1) {
-            return merged.map { value(root, it) }
+            return merged.map { value(root, it, env) }
                 .filter { it.isNotBlank() }
                 .joinToString("\n")
         }
