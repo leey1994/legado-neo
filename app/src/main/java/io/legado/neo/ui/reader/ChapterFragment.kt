@@ -18,7 +18,7 @@ import io.legado.neo.data.source.SourceRegistry
 import io.legado.neo.data.toSource
 import kotlinx.coroutines.launch
 
-/** 单章阅读页：正文懒加载 + 章内字符偏移的保存与恢复。 */
+/** 单章阅读页：正文懒加载 + 章内字符偏移的保存与恢复 + 失败可点重试。 */
 class ChapterFragment : Fragment() {
 
     private var scrollView: ScrollView? = null
@@ -72,7 +72,7 @@ class ChapterFragment : Fragment() {
                 return@launch
             }
             if (chapter.url.isEmpty()) {
-                textView?.text = "本章暂无正文。"
+                hint("本章暂无正文。")
                 return@launch
             }
 
@@ -83,32 +83,46 @@ class ChapterFragment : Fragment() {
             }
             val source = stored?.toSource() ?: SourceRegistry.byName(book?.sourceName)
             if (source == null) {
-                textView?.text = "找不到对应的书源。"
+                hint("找不到对应的书源。")
                 return@launch
             }
-            runCatching { SourceEngine().content(source, chapter.url) }
-                .onSuccess { content ->
-                    if (content.isBlank()) {
-                        textView?.text = "正文为空，可能书源规则已失效。"
-                    } else {
-                        database.chapterDao().updateContent(bookId, chapterIndex, content)
-                        show(content)
-                    }
+            val result = runCatching { SourceEngine().content(source, chapter.url) }
+            result.onSuccess { content ->
+                if (content.isBlank()) {
+                    hint("正文为空，可能书源规则已失效。点此重试。")
+                } else {
+                    database.chapterDao().updateContent(bookId, chapterIndex, content)
+                    show(content)
                 }
-                .onFailure { error ->
-                    textView?.text = "正文抓取失败：${error.message}"
-                }
+            }
+            result.onFailure { error ->
+                hint("正文抓取失败：${error.message}\n点此重试。")
+            }
+        }
+    }
+
+    /** 失败态：给一行可点击重试的提示，不把异常吞掉。 */
+    private fun hint(message: String) {
+        val text = textView ?: return
+        rawContent = ""
+        text.text = message
+        text.setTextColor(Color.parseColor(ReaderTheme.current.muted))
+        text.setOnClickListener {
+            text.setOnClickListener(null)
+            text.text = "正在抓取正文…"
+            loadChapter()
         }
     }
 
     private fun show(content: String) {
+        textView?.setOnClickListener(null)
         rawContent = content
         render()
         pendingOffset = 0
         restoreOffset()
     }
 
-    /** 按当前字体 / 段距重排正文。 */
+    /** 按当前字体 / 段距重排正文，并尽量维持滚动锚点。 */
     private fun render() {
         val text = textView ?: return
         if (rawContent.isEmpty()) return

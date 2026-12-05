@@ -26,7 +26,7 @@ import kotlin.math.abs
  * 阅读器壳：
  * - 左右 1/3 点击切章，中间 1/3 切控制层
  * - 章节正文、目录、进度全部来自 Room
- * - 章内偏移、TTS 朗读（可调语速）、后三章预缓存
+ * - 章内偏移、TTS 朗读（可调语速、跨章续读）、后三章预缓存
  */
 class ReaderActivity : AppCompatActivity() {
 
@@ -37,6 +37,7 @@ class ReaderActivity : AppCompatActivity() {
 
     private var tts: TextToSpeech? = null
     private var speaking = false
+    private var autoAdvance = false
     private val sourceEngine = SourceEngine()
     private val prefetching = mutableSetOf<Int>()
 
@@ -115,9 +116,15 @@ class ReaderActivity : AppCompatActivity() {
             override fun onPageSelected(position: Int) {
                 updateChapterLabel(position)
                 binding.seekProgress.progress = position
-                stopSpeaking()
                 saveState(position)
                 prefetch(position)
+
+                if (autoAdvance) {
+                    autoAdvance = false
+                    continueSpeaking(position)
+                } else {
+                    stopSpeaking()
+                }
             }
         })
     }
@@ -212,6 +219,30 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
+    // ---- 正文 ----
+
+    /** 取章正文：库里有就用，没有就抓一次并回写。 */
+    private suspend fun loadText(index: Int): String {
+        val database = NeoApp.database(this@ReaderActivity)
+        val chapter = database.chapterDao().get(bookId, index) ?: return ""
+        if (chapter.content.isNotBlank()) return chapter.content
+        if (chapter.url.isEmpty()) return ""
+
+        val rule = currentSource(database) ?: return ""
+        val text = runCatching { sourceEngine.content(rule, chapter.url) }.getOrDefault("")
+        if (text.isNotBlank()) {
+            database.chapterDao().updateContent(bookId, index, text)
+            chapters = database.chapterDao().all(bookId)
+        }
+        return text
+    }
+
+    private suspend fun currentSource(database: io.legado.neo.data.NeoDatabase): BookSource? {
+        val book = database.bookDao().get(bookId) ?: return null
+        return database.sourceDao().enabled()
+            .firstOrNull { it.name == book.sourceName }?.toSource()
+    }
+
     // ---- TTS ----
 
     private fun initTts() {
@@ -231,13 +262,46 @@ class ReaderActivity : AppCompatActivity() {
             override fun onStart(utteranceId: String?) = Unit
 
             override fun onDone(utteranceId: String?) {
-                if (utteranceId == LAST_SEGMENT) runOnUiThread { setSpeaking(false) }
+                if (utteranceId != LAST_SEGMENT) return
+                runOnUiThread {
+                    if (!speaking) return@runOnUiThread
+                    playNextChapter()
+                }
             }
 
             override fun onError(utteranceId: String?) {
                 runOnUiThread { setSpeaking(false) }
             }
         })
+    }
+
+    /** 一章读完自动进下一章；最后一章停下来。 */
+    private fun playNextChapter() {
+        val next = binding.pager.currentItem + 1
+        if (next > chapters.size - 1) {
+            setSpeaking(false)
+            toast("已读完最后一章")
+            return
+        }
+        autoAdvance = true
+        binding.pager.setCurrentItem(next, true)
+        // 若页码变化没触发回调（极端情况），凉一下补一次
+        binding.pager.post { autoAdvance = false }
+    }
+
+    /** 自动切章后继续朗读新章。 */
+    private fun continueSpeaking(index: Int) {
+        lifecycleScope.launch {
+            val text = loadText(index)
+            if (text.isBlank()) {
+                setSpeaking(false)
+                toast("下一章正文未就绪，朗读已停")
+                return@launch
+            }
+            applySpeechRate()
+            speak(text)
+            setSpeaking(true)
+        }
     }
 
     private fun toggleTts() {
@@ -252,23 +316,9 @@ class ReaderActivity : AppCompatActivity() {
         }
 
         val index = binding.pager.currentItem
-        val chapter = chapters.getOrNull(index) ?: return
+        if (chapters.getOrNull(index) == null) return
         lifecycleScope.launch {
-            val database = NeoApp.database(this@ReaderActivity)
-            var text = chapter.content
-            if (text.isBlank() && chapter.url.isNotEmpty()) {
-                val book = database.bookDao().get(bookId)
-                val rule = book?.sourceName?.let { name ->
-                    database.sourceDao().enabled().firstOrNull { it.name == name }
-                }?.toSource()
-                if (rule != null) {
-                    text = runCatching { sourceEngine.content(rule, chapter.url) }.getOrDefault("")
-                    if (text.isNotBlank()) {
-                        database.chapterDao().updateContent(bookId, index, text)
-                        chapters = database.chapterDao().all(bookId)
-                    }
-                }
-            }
+            val text = loadText(index)
             if (text.isBlank()) {
                 toast("本章还没有正文")
                 return@launch
@@ -279,7 +329,7 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
-    /** Android TTS 单次输入有长度上限，按段排队播放，最后一段带专用 id 用于复位。 */
+    /** Android TTS 单次输入有长度上限，按段排队播放，最后一段带专用 id 用于续章。 */
     private fun speak(text: String) {
         val engine = tts ?: return
         val limit = TextToSpeech.getMaxSpeechInputLength() - 64
@@ -302,6 +352,7 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun stopSpeaking() {
         if (!speaking) return
+        autoAdvance = false
         tts?.stop()
         setSpeaking(false)
     }

@@ -321,8 +321,9 @@ class BookDetailActivity : AppCompatActivity() {
                     )
                 }
             )
+            // 换源后 bookUrl 必须跟着换，否则后续「更新目录」会去抓旧源的地址
             database.bookDao().updateSource(
-                current.id, source.name, toc.size, cover, System.currentTimeMillis()
+                current.id, source.name, toc.size, cover, hit.bookUrl, System.currentTimeMillis()
             )
             database.bookDao().updateReadingState(
                 current.id, newIndex, percent, 0, System.currentTimeMillis()

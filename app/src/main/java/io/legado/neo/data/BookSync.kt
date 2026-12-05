@@ -33,7 +33,6 @@ object BookSync {
 
         val old = database.chapterDao().all(bookId)
         val contentByTitle = old.associate { it.title to it.content }
-        val offsetByTitle = old.associate { it.title to it.chapterIndex }
         val lastTitle = old.firstOrNull { it.chapterIndex == book.lastChapter }?.title
 
         database.chapterDao().deleteByBook(bookId)
@@ -49,12 +48,13 @@ object BookSync {
             }
         )
 
-        val newLast = lastTitle?.let { title ->
-            toc.indexOfFirst { it.title == title }.takeIf { it >= 0 }
-        } ?: offsetByTitle.isEmpty().let { 0 }
+        val matched = lastTitle?.let { title -> toc.indexOfFirst { it.title == title } } ?: -1
+        val newLast = if (matched >= 0) matched else 0
 
         val now = System.currentTimeMillis()
-        database.bookDao().updateSource(bookId, book.sourceName, toc.size, book.coverUrl, now)
+        database.bookDao().updateSource(
+            bookId, book.sourceName, toc.size, book.coverUrl, book.bookUrl, now
+        )
         database.bookDao().updateReadingState(bookId, newLast, book.progress, 0, now)
 
         val delta = (toc.size - old.size).coerceAtLeast(0)

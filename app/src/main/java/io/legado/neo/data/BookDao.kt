@@ -27,8 +27,8 @@ interface BookDao {
     @Query("UPDATE books SET lastOffset = :offset WHERE id = :id")
     suspend fun updateOffset(id: Long, offset: Int)
 
-    @Query("UPDATE books SET sourceName = :source, chapterCount = :chapters, coverUrl = :cover, updatedAt = :time WHERE id = :id")
-    suspend fun updateSource(id: Long, source: String, chapters: Int, cover: String, time: Long)
+    @Query("UPDATE books SET sourceName = :source, chapterCount = :chapters, coverUrl = :cover, bookUrl = :bookUrl, updatedAt = :time WHERE id = :id")
+    suspend fun updateSource(id: Long, source: String, chapters: Int, cover: String, bookUrl: String, time: Long)
 
     @Query("DELETE FROM books WHERE id = :id")
     suspend fun delete(id: Long)
