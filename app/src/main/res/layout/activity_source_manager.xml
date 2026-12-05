@@ -53,10 +53,49 @@
         android:layout_height="wrap_content"
         android:paddingStart="18dp"
         android:paddingEnd="18dp"
-        android:paddingTop="4dp"
-        android:paddingBottom="10dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="8dp"
         android:textColor="@color/neo_on_surface_variant"
         android:textSize="12sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="6dp">
+
+        <EditText
+            android:id="@+id/input_filter"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_chip"
+            android:hint="筛名称 / 域名 / 分组"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:singleLine="true"
+            android:textColor="@color/neo_on_surface"
+            android:textColorHint="@color/neo_on_surface_variant"
+            android:textSize="12.5sp" />
+
+        <TextView
+            android:id="@+id/btn_only_enabled"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_chip"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="全部"
+            android:textColor="@color/neo_on_surface"
+            android:textSize="12.5sp" />
+    </LinearLayout>
 
     <ScrollView
         android:layout_width="match_parent"
