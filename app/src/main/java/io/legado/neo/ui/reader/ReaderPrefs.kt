@@ -2,7 +2,7 @@ package io.legado.neo.ui.reader
 
 import android.content.Context
 
-/** 阅读器本地偏好：字号、行距、背景、字体、段距、语速、翻页方向、每本书的阅读进度。 */
+/** 阅读器本地偏好：字号、行距、背景、字体、段距、语速、翻页方向、音量键、每本书的阅读进度。 */
 object ReaderPrefs {
 
     private const val NAME = "neo_reader"
@@ -64,6 +64,13 @@ object ReaderPrefs {
 
     fun savePageMode(context: Context, value: Int) {
         sp(context).edit().putInt("page_mode", value.coerceIn(0, 1)).apply()
+    }
+
+    /** 音量键翻章开关，默认开：音量下 = 下一章，上 = 上一章。 */
+    fun volumeKeys(context: Context): Boolean = sp(context).getBoolean("volume_keys", true)
+
+    fun saveVolumeKeys(context: Context, value: Boolean) {
+        sp(context).edit().putBoolean("volume_keys", value).apply()
     }
 
     const val RATE_MIN = 0.7f

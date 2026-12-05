@@ -12,7 +12,7 @@ import android.widget.TextView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import io.legado.neo.R
 
-/** 阅读设置：翻页方向、字体、字号、行距、段距、朗读语速，全部即时生效。 */
+/** 阅读设置：翻页方向、音量键、字体、字号、行距、段距、朗读语速，全部即时生效。 */
 object ReaderSettingsSheet {
 
     fun show(context: Context, onStyleChanged: () -> Unit) {
@@ -48,6 +48,18 @@ object ReaderSettingsSheet {
                 onSelect = { index ->
                     ReaderPrefs.savePageMode(context, index)
                     onStyleChanged()
+                }
+            )
+        )
+
+        root.addView(
+            segmentedRow(
+                context = context,
+                label = "音量键",
+                options = listOf("不接管", "翻章"),
+                selected = if (ReaderPrefs.volumeKeys(context)) 1 else 0,
+                onSelect = { index ->
+                    ReaderPrefs.saveVolumeKeys(context, index == 1)
                 }
             )
         )

@@ -4,8 +4,10 @@ import android.graphics.Color
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.SeekBar
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -28,6 +30,7 @@ import kotlin.math.abs
  * - 横向：左右 1/3 切章、中间切控制层；纵向：上下 1/3 切章
  * - 章节正文、目录、进度全部来自 Room
  * - 章内偏移、TTS 朗读（可调语速、跨章续读）、后三章预缓存
+ * - 音量键翻章、阅读中常亮
  */
 class ReaderActivity : AppCompatActivity() {
 
@@ -53,6 +56,8 @@ class ReaderActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityReaderBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         bookId = intent.getLongExtra(EXTRA_BOOK_ID, 0L)
         val explicit = intent.getIntExtra(EXTRA_CHAPTER, -1)
@@ -241,6 +246,23 @@ class ReaderActivity : AppCompatActivity() {
     private fun goTo(position: Int) {
         if (position in chapters.indices) {
             binding.pager.setCurrentItem(position, true)
+        }
+    }
+
+    /** 音量键翻章：可在设置里关掉，关掉后交回系统调音量。 */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (!ReaderPrefs.volumeKeys(this)) return super.onKeyDown(keyCode, event)
+        val current = binding.pager.currentItem
+        return when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                if (current < chapters.lastIndex) goTo(current + 1) else toast("已经是最后一章")
+                true
+            }
+            KeyEvent.KEYCODE_VOLUME_UP -> {
+                if (current > 0) goTo(current - 1) else toast("已经是第一章")
+                true
+            }
+            else -> super.onKeyDown(keyCode, event)
         }
     }
 
