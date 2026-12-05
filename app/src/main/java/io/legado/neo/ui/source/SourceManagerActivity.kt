@@ -22,9 +22,10 @@ import io.legado.neo.data.source.SourceJson
 import io.legado.neo.data.toEntity
 import io.legado.neo.data.toSource
 import io.legado.neo.databinding.ActivitySourceManagerBinding
+import io.legado.neo.widget.OptionSheet
 import kotlinx.coroutines.launch
 
-/** 书源管理：列表 + 启停开关 + 导入 + 点一下测试 + 长按删除。 */
+/** 书源管理：列表 + 启停开关 + 导入 + 测试 + 逐字段编辑 + 删除。 */
 class SourceManagerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySourceManagerBinding
@@ -64,7 +65,7 @@ class SourceManagerActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(12), 0, dp(12))
             isClickable = true
-            setOnClickListener { showTestDialog(source) }
+            setOnClickListener { showSourceSheet(source) }
             setOnLongClickListener {
                 confirmDelete(source)
                 true
@@ -119,6 +120,122 @@ class SourceManagerActivity : AppCompatActivity() {
         })
 
         return row
+    }
+
+    private fun showSourceSheet(source: SourceEntity) {
+        OptionSheet.show(
+            this,
+            source.name,
+            source.url,
+            listOf(
+                OptionSheet.Item("测试搜索", sub = "跑一次关键词，看返回条数") { showTestDialog(source) },
+                OptionSheet.Item("编辑规则", sub = "URL / 规则 / 编码 / 请求头") { showEditDialog(source) },
+                OptionSheet.Item("删除书源", danger = true) { confirmDelete(source) }
+            )
+        )
+    }
+
+    /** 逐字段编辑：点一行改一行，改完即时落库。 */
+    private fun showEditDialog(source: SourceEntity) {
+        val fields = listOf(
+            "搜索地址 searchUrl" to source.searchUrl,
+            "搜索列表 list" to source.searchListRule,
+            "书名 name" to source.searchNameRule,
+            "作者 author" to source.searchAuthorRule,
+            "详情链接 bookUrl" to source.searchUrlRule,
+            "封面 coverUrl" to source.searchCoverRule,
+            "目录列表 chapterList" to source.tocListRule,
+            "章节名 chapterName" to source.tocTitleRule,
+            "章节链接 chapterUrl" to source.tocUrlRule,
+            "正文 content" to source.contentRule,
+            "简介 intro" to source.infoIntroRule,
+            "详情封面 infoCover" to source.infoCoverRule,
+            "编码 charset" to source.charset,
+            "请求头 header" to source.header
+        )
+
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(6), dp(20), dp(6))
+        }
+        fields.forEach { (label, value) -> column.addView(fieldRow(source, label, value)) }
+
+        val scroll = ScrollView(this).apply { addView(column) }
+
+        AlertDialog.Builder(this)
+            .setTitle("编辑 · ${source.name}")
+            .setView(scroll)
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    private fun fieldRow(source: SourceEntity, label: String, value: String): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, dp(10))
+            isClickable = true
+            setOnClickListener { editField(source, label, value) }
+        }
+        row.addView(TextView(this).apply {
+            text = label
+            textSize = 12f
+            setTextColor(getColor(R.color.neo_on_surface_variant))
+        })
+        row.addView(TextView(this).apply {
+            text = value.ifBlank { "（空）" }
+            textSize = 12.5f
+            setTextColor(getColor(R.color.neo_on_surface))
+            setPadding(0, dp(2), 0, 0)
+        })
+        row.addView(View(this).apply {
+            setBackgroundColor(getColor(R.color.neo_surface_sunken))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
+            ).apply { topMargin = dp(8) }
+        })
+        return row
+    }
+
+    private fun editField(source: SourceEntity, label: String, value: String) {
+        val input = EditText(this).apply {
+            setText(value)
+            setSelection(value.length)
+            textSize = 13f
+            minLines = 2
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        AlertDialog.Builder(this)
+            .setTitle(label)
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存") { _, _ ->
+                val next = input.text?.toString().orEmpty()
+                val updated = applyField(source, label, next)
+                lifecycleScope.launch {
+                    NeoApp.database(this@SourceManagerActivity).sourceDao()
+                        .upsertAll(listOf(updated))
+                    toast("已保存，建议点「测试搜索」验证")
+                }
+            }
+            .show()
+    }
+
+    private fun applyField(source: SourceEntity, label: String, value: String): SourceEntity = when {
+        label.startsWith("搜索地址") -> source.copy(searchUrl = value)
+        label.startsWith("搜索列表") -> source.copy(searchListRule = value)
+        label.startsWith("书名") -> source.copy(searchNameRule = value)
+        label.startsWith("作者") -> source.copy(searchAuthorRule = value)
+        label.startsWith("详情链接") -> source.copy(searchUrlRule = value)
+        label.startsWith("详情封面") -> source.copy(infoCoverRule = value)
+        label.startsWith("封面") -> source.copy(searchCoverRule = value)
+        label.startsWith("目录列表") -> source.copy(tocListRule = value)
+        label.startsWith("章节名") -> source.copy(tocTitleRule = value)
+        label.startsWith("章节链接") -> source.copy(tocUrlRule = value)
+        label.startsWith("正文") -> source.copy(contentRule = value)
+        label.startsWith("简介") -> source.copy(infoIntroRule = value)
+        label.startsWith("编码") -> source.copy(charset = value)
+        label.startsWith("请求头") -> source.copy(header = value)
+        else -> source
     }
 
     /** 点一下书源就跑一次搜索：返回条数即“这条链路通没通”。 */
