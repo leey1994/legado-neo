@@ -25,7 +25,7 @@ import kotlin.math.abs
 
 /**
  * 阅读器壳：
- * - 左右 1/3 点击切章，中间 1/3 切控制层
+ * - 横向：左右 1/3 切章、中间切控制层；纵向：上下 1/3 切章
  * - 章节正文、目录、进度全部来自 Room
  * - 章内偏移、TTS 朗读（可调语速、跨章续读）、后三章预缓存
  */
@@ -71,6 +71,7 @@ class ReaderActivity : AppCompatActivity() {
             ReaderSettingsSheet.show(this) {
                 applyTypography()
                 applySpeechRate()
+                applyPageMode()
             }
         }
         binding.btnTts.setOnClickListener { toggleTts() }
@@ -111,6 +112,12 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun installPager(startChapter: Int) {
         val start = startChapter.coerceIn(0, chapters.size - 1)
+        // 首次装载就把方向定好，避免切方向导致页号回落
+        binding.pager.orientation = if (ReaderPrefs.pageMode(this) == 1) {
+            ViewPager2.ORIENTATION_VERTICAL
+        } else {
+            ViewPager2.ORIENTATION_HORIZONTAL
+        }
         binding.pager.adapter = ChapterPagerAdapter(this, bookId, chapters.size)
         binding.pager.setCurrentItem(start, false)
         updateChapterLabel(start)
@@ -164,6 +171,19 @@ class ReaderActivity : AppCompatActivity() {
         supportFragmentManager.fragments.forEach { fragment ->
             if (fragment is ChapterFragment) fragment.refreshStyle()
         }
+    }
+
+    /** 翻页方向切换：记住当前页，切完再补回，不让阅读位置丢。 */
+    private fun applyPageMode() {
+        val target = binding.pager.currentItem
+        val orientation = if (ReaderPrefs.pageMode(this) == 1) {
+            ViewPager2.ORIENTATION_VERTICAL
+        } else {
+            ViewPager2.ORIENTATION_HORIZONTAL
+        }
+        if (binding.pager.orientation == orientation) return
+        binding.pager.orientation = orientation
+        binding.pager.setCurrentItem(target, false)
     }
 
     /** 字号 / 行距 / 字体 / 段距变化：直接刷已创建的章节页。 */
@@ -423,9 +443,20 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun handleTap(x: Float, y: Float) {
         val width = binding.root.width.toFloat()
-        if (width <= 0f) return
+        val height = binding.root.height.toFloat()
+        if (width <= 0f || height <= 0f) return
         if (binding.topBar.visibility == View.VISIBLE && y <= binding.topBar.bottom) return
         if (binding.bottomBar.visibility == View.VISIBLE && y >= binding.bottomBar.top) return
+
+        // 纵向模式按上下三分之一切章，横向模式按左右三分之一
+        if (ReaderPrefs.pageMode(this) == 1) {
+            when {
+                y < height / 3f -> goTo(binding.pager.currentItem - 1)
+                y > height * 2f / 3f -> goTo(binding.pager.currentItem + 1)
+                else -> toggleChrome()
+            }
+            return
+        }
 
         when {
             x < width / 3f -> goTo(binding.pager.currentItem - 1)
