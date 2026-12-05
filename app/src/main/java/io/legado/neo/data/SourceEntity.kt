@@ -23,7 +23,8 @@ data class SourceEntity(
     val infoCoverRule: String = "",
     val charset: String = "",
     val header: String = "",
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val exploreUrl: String = ""
 )
 
 fun SourceEntity.toSource(): BookSource = BookSource(
@@ -43,7 +44,8 @@ fun SourceEntity.toSource(): BookSource = BookSource(
     infoCoverRule = infoCoverRule,
     charset = charset,
     header = header,
-    group = groupName
+    group = groupName,
+    exploreUrl = exploreUrl
 )
 
 fun BookSource.toEntity(enabled: Boolean = true): SourceEntity = SourceEntity(
@@ -64,5 +66,6 @@ fun BookSource.toEntity(enabled: Boolean = true): SourceEntity = SourceEntity(
     infoCoverRule = infoCoverRule,
     charset = charset,
     header = header,
-    enabled = enabled
+    enabled = enabled,
+    exploreUrl = exploreUrl
 )

@@ -20,10 +20,25 @@ data class BookSource(
     val infoCoverRule: String = "",
     val charset: String = "",
     val header: String = "",
-    val group: String = ""
+    val group: String = "",
+    /** 发现页地址，格式如 `首页::https://x.com/list?page={{page}}`，换行多条。 */
+    val exploreUrl: String = ""
 ) {
     fun headers(): Map<String, String> = parseHeaders(header)
+
+    /** 发现页入口：`分组::url` 或只有 url；按行拆分，空行跳过。 */
+    fun exploreEntries(): List<ExploreEntry> = exploreUrl.split('\n')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .mapNotNull { line ->
+            val separator = line.indexOf("::")
+            val name = if (separator >= 0) line.substring(0, separator).trim() else ""
+            val url = if (separator >= 0) line.substring(separator + 2).trim() else line
+            if (url.isEmpty()) null else ExploreEntry(name.ifEmpty { "发现" }, url)
+        }
 }
+
+data class ExploreEntry(val name: String, val url: String)
 
 /**
  * 解析 Legado 的 `header` 字段，两种写法都吃：
