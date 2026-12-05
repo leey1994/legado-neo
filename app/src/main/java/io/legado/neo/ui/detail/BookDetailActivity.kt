@@ -5,23 +5,31 @@ import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import io.legado.neo.R
 import io.legado.neo.data.ChapterEntity
 import io.legado.neo.data.NeoApp
+import io.legado.neo.data.source.SearchHit
+import io.legado.neo.data.source.SourceEngine
+import io.legado.neo.data.toSource
 import io.legado.neo.databinding.ActivityBookDetailBinding
 import io.legado.neo.ui.reader.ReaderActivity
 import io.legado.neo.ui.shelf.Book
 import io.legado.neo.ui.shelf.toBook
 import io.legado.neo.widget.OptionSheet
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** 书籍详情：hero + 简介 + 目录前四章 + 继续阅读。 */
+/** 书籍详情：hero + 简介 + 目录前四章 + 真实换源。 */
 class BookDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityBookDetailBinding
     private var book: Book? = null
+    private val engine = SourceEngine()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,7 +37,7 @@ class BookDetailActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.btnBack.setOnClickListener { finish() }
-        binding.btnSource.setOnClickListener { showSourceSheet() }
+        binding.btnSource.setOnClickListener { searchOtherSources() }
         load()
     }
 
@@ -62,6 +70,7 @@ class BookDetailActivity : AppCompatActivity() {
         binding.detailTocCount.text = getString(R.string.detail_toc_count_n, ui.chapterCount)
         binding.detailCover.bind(ui.title, ui.author, ui.startColor, ui.endColor, ui.coverUrl)
         binding.detailMeta.text = metaText(ui, offset, current)
+        binding.btnSource.text = getString(R.string.detail_source)
 
         binding.btnRead.setOnClickListener { openReader(ui.lastChapter) }
         binding.btnRead.text = if (ui.lastChapter > 0) {
@@ -128,17 +137,128 @@ class BookDetailActivity : AppCompatActivity() {
         )
     }
 
-    private fun showSourceSheet() {
+    // ---- 换源 ----
+
+    /** 在所有已启用书源里搜同名书，列出可切换的源。 */
+    private fun searchOtherSources() {
         val current = book ?: return
-        val items = listOf(
-            OptionSheet.Item("起点中文网", sub = "更新至第 ${current.chapterCount} 章 · 延迟 120ms"),
-            OptionSheet.Item("笔趣阁", sub = "广告较多"),
-            OptionSheet.Item("番茄小说", sub = "更新稍慢")
-        )
-        OptionSheet.show(this, getString(R.string.detail_source), "共匹配到 3 个可用书源", items)
+        binding.btnSource.isEnabled = false
+        binding.btnSource.text = "搜索中…"
+
+        lifecycleScope.launch {
+            val database = NeoApp.database(this@BookDetailActivity)
+            val sources = database.sourceDao().enabled().map { it.toSource() }
+            if (sources.isEmpty()) {
+                restoreSourceButton()
+                toast("没有启用的书源")
+                return@launch
+            }
+
+            val lists = coroutineScope {
+                sources.map { source ->
+                    async {
+                        runCatching { engine.search(source, current.title) }.getOrDefault(emptyList())
+                    }
+                }.awaitAll()
+            }
+
+            val normalized = current.title.replace(" ", "")
+            val candidates = lists.flatten()
+                .filter { hit ->
+                    val sameName = hit.title.replace(" ", "").contains(normalized) ||
+                        normalized.contains(hit.title.replace(" ", ""))
+                    sameName && hit.author.ifEmpty { "佚名" } == current.author
+                }
+                .distinctBy { it.sourceUrl }
+
+            restoreSourceButton()
+            if (candidates.isEmpty()) {
+                toast("其他书源暂无此书")
+                return@launch
+            }
+
+            val items = candidates.map { hit ->
+                OptionSheet.Item(
+                    label = hit.source,
+                    sub = "${hit.author} · ${hit.title}"
+                ) { switchTo(hit) }
+            }
+            OptionSheet.show(
+                this@BookDetailActivity,
+                getString(R.string.detail_source),
+                "共 ${candidates.size} 个源可选，当前：${current.sourceName.ifEmpty { "未知" }}",
+                items
+            )
+        }
+    }
+
+    /** 切换书源：重建目录，阅读进度按百分比映射到新章表。 */
+    private fun switchTo(hit: SearchHit) {
+        val current = book ?: return
+        binding.btnSource.isEnabled = false
+        binding.btnSource.text = "切换中…"
+
+        lifecycleScope.launch {
+            val database = NeoApp.database(this@BookDetailActivity)
+            val entities = database.sourceDao().enabled()
+            val sourceEntity = entities.firstOrNull { it.url == hit.sourceUrl }
+                ?: entities.firstOrNull { it.name == hit.source }
+            if (sourceEntity == null) {
+                restoreSourceButton()
+                toast("找不到书源：${hit.source}")
+                return@launch
+            }
+
+            val source = sourceEntity.toSource()
+            val toc = runCatching { engine.toc(source, hit.bookUrl) }.getOrNull()
+            if (toc.isNullOrEmpty()) {
+                restoreSourceButton()
+                toast("该源目录抓取失败，已保留原源")
+                return@launch
+            }
+
+            val info = runCatching { engine.info(source, hit.bookUrl) }.getOrNull()
+            val cover = info?.cover?.takeIf { it.isNotEmpty() } ?: hit.cover
+
+            val percent = current.progress.coerceIn(0, 100)
+            val newIndex = ((percent.toFloat() / 100f) * toc.size).toInt()
+                .coerceIn(0, toc.size - 1)
+
+            database.chapterDao().deleteByBook(current.id)
+            database.chapterDao().upsertAll(
+                toc.mapIndexed { index, chapter ->
+                    ChapterEntity(
+                        bookId = current.id,
+                        chapterIndex = index,
+                        title = chapter.title,
+                        content = "",
+                        url = chapter.url
+                    )
+                }
+            )
+            database.bookDao().updateSource(
+                current.id, source.name, toc.size, cover, System.currentTimeMillis()
+            )
+            database.bookDao().updateReadingState(
+                current.id, newIndex, percent, 0, System.currentTimeMillis()
+            )
+
+            restoreSourceButton()
+            toast("已切换到「${source.name}」，共 ${toc.size} 章")
+            load()
+        }
+    }
+
+    private fun restoreSourceButton() {
+        binding.btnSource.isEnabled = true
+        binding.btnSource.text = getString(R.string.detail_source)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun toast(text: String) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
 
     companion object {
         const val EXTRA_BOOK_ID = "bookId"

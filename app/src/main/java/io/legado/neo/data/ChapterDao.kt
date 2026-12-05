@@ -24,11 +24,20 @@ interface ChapterDao {
     @Query("SELECT COUNT(*) FROM chapters WHERE bookId = :bookId")
     suspend fun count(bookId: Long): Int
 
+    @Query("SELECT COUNT(*) FROM chapters WHERE bookId = :bookId AND content != ''")
+    suspend fun cachedCount(bookId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM chapters WHERE bookId = :bookId AND content = ''")
+    suspend fun uncachedCount(bookId: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(chapters: List<ChapterEntity>)
 
     @Query("UPDATE chapters SET content = :content WHERE bookId = :bookId AND chapterIndex = :index")
     suspend fun updateContent(bookId: Long, index: Int, content: String)
+
+    @Query("DELETE FROM chapters WHERE bookId = :bookId")
+    suspend fun deleteByBook(bookId: Long): Int
 
     @Query("UPDATE chapters SET content = ''")
     suspend fun clearContents(): Int
