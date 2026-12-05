@@ -242,7 +242,7 @@ class BookDetailActivity : AppCompatActivity() {
 
             val lists = coroutineScope {
                 sources.map { source ->
-                    async {
+                    async<List<SearchHit>> {
                         runCatching { engine.search(source, current.title) }.getOrDefault(emptyList())
                     }
                 }.awaitAll()
@@ -268,7 +268,7 @@ class BookDetailActivity : AppCompatActivity() {
             val byUrl = sources.associateBy { it.baseUrl }
             val pairs = coroutineScope {
                 candidates.map { hit ->
-                    async {
+                    async<Pair<SearchHit, String>> {
                         val source = byUrl[hit.sourceUrl]
                         val toc = if (source == null) {
                             null
@@ -277,16 +277,16 @@ class BookDetailActivity : AppCompatActivity() {
                                 runCatching { engine.toc(source, hit.bookUrl) }.getOrNull()
                             }
                         }
-                        hit to toc
+                        val tail = when {
+                            toc.isNullOrEmpty() -> "目录抓取失败"
+                            else -> "共 ${toc.size} 章 · ${toc.last().title}"
+                        }
+                        hit to tail
                     }
                 }.awaitAll()
             }
 
-            val items = pairs.map { (hit, toc) ->
-                val tail = when {
-                    toc.isNullOrEmpty() -> "目录抓取失败"
-                    else -> "共 ${toc.size} 章 · ${toc.last().title}"
-                }
+            val items = pairs.map { (hit, tail) ->
                 OptionSheet.Item(
                     label = hit.source,
                     sub = "${hit.author} · ${hit.title} · $tail"
