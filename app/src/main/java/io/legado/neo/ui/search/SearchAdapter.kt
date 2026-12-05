@@ -40,7 +40,7 @@ class SearchAdapter(
 
         fun bind(hit: SearchHit) {
             val context = itemView.context
-            cover.bind(hit.title, hit.author, "#4B6A5C", "#1D2F28")
+            cover.bind(hit.title, hit.author, "#4B6A5C", "#1D2F28", hit.cover)
             title.text = hit.title
             meta.text = if (hit.author.isEmpty()) "作者未知" else hit.author
             source.text = "书源 · ${hit.source}"

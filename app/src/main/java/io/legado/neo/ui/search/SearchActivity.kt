@@ -22,12 +22,17 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** 搜索：多书源并发 → 去重合并 → 加书架（连同目录、简介与封面落库）。 */
+/** 搜索：多书源并发 → 去重合并 → 翻页追加 → 加书架（连目录 / 简介 / 封面落库）。 */
 class SearchActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySearchBinding
     private val engine = SourceEngine()
     private val adapter = SearchAdapter { hit -> addToShelf(hit) }
+
+    private var keyword = ""
+    private var page = 1
+    private var loading = false
+    private val shown = mutableListOf<SearchHit>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,13 +48,14 @@ class SearchActivity : AppCompatActivity() {
         binding.btnSources.setTextColor(getColor(R.color.neo_on_surface))
 
         binding.btnBack.setOnClickListener { finish() }
-        binding.btnSearch.setOnClickListener { search() }
+        binding.btnSearch.setOnClickListener { startSearch() }
+        binding.btnMore.setOnClickListener { loadMore() }
         binding.btnSources.setOnClickListener {
             startActivity(Intent(this, SourceManagerActivity::class.java))
         }
         binding.inputKeyword.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                search()
+                startSearch()
                 true
             } else {
                 false
@@ -72,38 +78,78 @@ class SearchActivity : AppCompatActivity() {
         }
     }
 
-    private fun search() {
-        val keyword = binding.inputKeyword.text?.toString()?.trim().orEmpty()
-        if (keyword.isEmpty()) {
+    private fun startSearch() {
+        val input = binding.inputKeyword.text?.toString()?.trim().orEmpty()
+        if (input.isEmpty()) {
             toast("先输入书名或作者")
             return
         }
+        keyword = input
+        page = 1
+        shown.clear()
+        adapter.submit(emptyList())
+        runSearch(reset = true)
+    }
+
+    private fun loadMore() {
+        if (loading) return
+        page += 1
+        runSearch(reset = false)
+    }
+
+    private fun runSearch(reset: Boolean) {
+        loading = true
         binding.progress.visibility = View.VISIBLE
-        binding.labelStatus.text = "搜索中：$keyword"
+        binding.btnMore.visibility = View.GONE
+        binding.labelStatus.text = if (reset) "搜索中：$keyword" else "加载第 $page 页…"
 
         lifecycleScope.launch {
             val sources = NeoApp.database(this@SearchActivity).sourceDao().enabled().map { it.toSource() }
             if (sources.isEmpty()) {
+                loading = false
                 binding.progress.visibility = View.GONE
                 binding.labelStatus.text = "没有启用的书源，先去「书源」导入"
                 return@launch
             }
 
-            val hitLists = coroutineScope {
+            val lists = coroutineScope {
                 sources.map { source ->
-                    async { runCatching { engine.search(source, keyword) }.getOrDefault(emptyList()) }
+                    async {
+                        runCatching { engine.search(source, keyword, page) }.getOrDefault(emptyList())
+                    }
                 }.awaitAll()
             }
-            val hits = hitLists.flatten().distinctBy { it.title + "|" + it.author }
 
+            val keys = shown.map { keyOf(it) }.toMutableSet()
+            var added = 0
+            for (hit in lists.flatten()) {
+                if (hit.title.isEmpty()) continue
+                val key = keyOf(hit)
+                if (keys.contains(key)) continue
+                keys.add(key)
+                shown.add(hit)
+                added++
+            }
+            adapter.submit(shown.toList())
+
+            loading = false
             binding.progress.visibility = View.GONE
-            adapter.submit(hits)
-            binding.labelStatus.text = when {
-                hits.isEmpty() -> "$keyword · ${sources.size} 个书源均无结果"
-                else -> "$keyword · ${sources.size} 个书源 · ${hits.size} 条"
+            if (added > 0) {
+                binding.btnMore.visibility = View.VISIBLE
+                binding.btnMore.text = "继续搜索（第 ${page + 1} 页）"
+                binding.labelStatus.text =
+                    "$keyword · ${sources.size} 源 · 第 $page 页 · 新增 $added 条 · 共 ${shown.size} 条"
+            } else if (page > 1) {
+                binding.labelStatus.text = "$keyword · 第 $page 页无新结果，已到底"
+                toast("没有更多结果了")
+            } else {
+                binding.labelStatus.text = "$keyword · ${sources.size} 个书源均无结果"
             }
         }
     }
+
+    private fun keyOf(hit: SearchHit): String =
+        hit.title + "|" + hit.author + "|" + hit.sourceUrl
 
     private fun addToShelf(hit: SearchHit) {
         binding.progress.visibility = View.VISIBLE

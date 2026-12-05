@@ -14,9 +14,9 @@ import java.util.concurrent.TimeUnit
 /** 书源执行器：拉页 → 规则取数 → 纯文本。全部在 IO 线程。 */
 class SourceEngine(private val client: OkHttpClient = DEFAULT) {
 
-    suspend fun search(source: BookSource, keyword: String): List<SearchHit> =
+    suspend fun search(source: BookSource, keyword: String, page: Int = 1): List<SearchHit> =
         withContext(Dispatchers.IO) {
-            val url = source.searchUrl.replace("%s", URLEncoder.encode(keyword, "UTF-8"))
+            val url = buildSearchUrl(source, keyword, page) ?: return@withContext emptyList()
             val doc = fetch(url)
             RuleParser.query(doc, source.searchListRule).map { item ->
                 SearchHit(
@@ -63,6 +63,35 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
             val raw = RuleParser.value(doc, source.contentRule)
             toPlainText(raw.ifEmpty { doc.body()?.html().orEmpty() })
         }
+
+    /**
+     * 拼接搜索地址：`%s` 按顺序填 关键字 → 页码。
+     * 只有 1 个占位符的书源没有翻页，页码 > 1 直接返回 null（不浪费一次请求）。
+     */
+    fun buildSearchUrl(source: BookSource, keyword: String, page: Int): String? {
+        val template = source.searchUrl
+        if (!template.contains("%s")) return template
+
+        val slots = template.split("%s").size - 1
+        if (page > 1 && slots < 2) return null
+
+        val encoded = URLEncoder.encode(keyword, "UTF-8")
+        val builder = StringBuilder()
+        var rest = template
+        var index = 0
+        while (true) {
+            val position = rest.indexOf("%s")
+            if (position < 0) {
+                builder.append(rest)
+                break
+            }
+            builder.append(rest, 0, position)
+            builder.append(if (index == 0) encoded else page.toString())
+            rest = rest.substring(position + 2)
+            index++
+        }
+        return builder.toString()
+    }
 
     private fun fetch(url: String): Document {
         val request = Request.Builder()
