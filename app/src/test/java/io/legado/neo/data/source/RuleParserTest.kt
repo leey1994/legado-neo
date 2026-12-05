@@ -125,12 +125,16 @@ class RuleParserTest {
     fun jsonFieldOverArrayAutoExpands() {
         val names = RuleParser.queryAny(json, "$.data.list.name")
         assertEquals(2, names.size)
-        assertEquals("沈砚", RuleParser.value(names[0], "text"))
+        assertEquals("雾锁长街", RuleParser.value(names[0], "text"))
+        assertEquals("星陨纪年", RuleParser.value(names[1], "text"))
     }
 
     @Test
     fun jsonRecursiveSearchFindsField() {
-        assertEquals("星陨纪年", RuleParser.value(json, "$..name[1]"))
+        val names = RuleParser.queryAny(json, "$..name")
+        assertEquals(2, names.size)
+        assertEquals("雾锁长街", RuleParser.value(names[0], "text"))
+        assertEquals("星陨纪年", RuleParser.value(names[1], "text"))
     }
 
     @Test

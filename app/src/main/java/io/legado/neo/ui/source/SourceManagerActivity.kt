@@ -11,17 +11,20 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
 import androidx.lifecycle.lifecycleScope
 import io.legado.neo.R
 import io.legado.neo.data.NeoApp
 import io.legado.neo.data.SourceEntity
+import io.legado.neo.data.source.SourceEngine
 import io.legado.neo.data.source.SourceImporter
 import io.legado.neo.data.source.SourceJson
 import io.legado.neo.data.toEntity
+import io.legado.neo.data.toSource
 import io.legado.neo.databinding.ActivitySourceManagerBinding
 import kotlinx.coroutines.launch
 
-/** 书源管理：列表 + JSON / URL 导入 + 长按删除。 */
+/** 书源管理：列表 + 启停开关 + 导入 + 点一下测试 + 长按删除。 */
 class SourceManagerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySourceManagerBinding
@@ -59,19 +62,34 @@ class SourceManagerActivity : AppCompatActivity() {
     private fun row(source: SourceEntity): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(14), 0, dp(14))
+            setPadding(0, dp(12), 0, dp(12))
             isClickable = true
+            setOnClickListener { showTestDialog(source) }
             setOnLongClickListener {
                 confirmDelete(source)
                 true
             }
         }
 
-        row.addView(TextView(this).apply {
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(TextView(this).apply {
             text = source.name
             textSize = 15f
             setTextColor(getColor(R.color.neo_on_surface))
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(SwitchCompat(this).apply {
+            isChecked = source.enabled
+            setOnCheckedChangeListener { _, checked ->
+                lifecycleScope.launch {
+                    NeoApp.database(this@SourceManagerActivity).sourceDao()
+                        .updateEnabled(source.url, checked)
+                }
+            }
         })
+        row.addView(head)
 
         row.addView(TextView(this).apply {
             text = source.url
@@ -81,8 +99,13 @@ class SourceManagerActivity : AppCompatActivity() {
         })
 
         val group = source.groupName.ifEmpty { "未分组" }
+        val net = listOfNotNull(
+            source.charset.takeIf { it.isNotBlank() }?.let { "编码 $it" },
+            source.header.takeIf { it.isNotBlank() }?.let { "自定义头" }
+        ).joinToString(" · ")
         row.addView(TextView(this).apply {
-            text = "$group · 搜索规则 ${if (source.searchListRule.isEmpty()) "缺失" else "已配置"}"
+            text = "$group · 搜索规则 ${if (source.searchListRule.isEmpty()) "缺失" else "已配置"}" +
+                if (net.isEmpty()) "" else " · $net"
             textSize = 11.5f
             setTextColor(getColor(R.color.neo_on_surface_variant))
             setPadding(0, dp(2), 0, 0)
@@ -96,6 +119,74 @@ class SourceManagerActivity : AppCompatActivity() {
         })
 
         return row
+    }
+
+    /** 点一下书源就跑一次搜索：返回条数即“这条链路通没通”。 */
+    private fun showTestDialog(source: SourceEntity) {
+        val input = EditText(this).apply {
+            hint = "书名关键词"
+            setText(DEFAULT_TEST_KEYWORD)
+            setSingleLine()
+            textSize = 14f
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(TextView(this@SourceManagerActivity).apply {
+                text = "用这个关键词跑一次搜索，能返回结果就说明搜索规则可用。"
+                textSize = 12f
+                setTextColor(getColor(R.color.neo_on_surface_variant))
+            })
+            addView(input)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("测试书源 · ${source.name}")
+            .setView(container)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("开始测试") { _, _ ->
+                val keyword = input.text?.toString().orEmpty().trim()
+                if (keyword.isEmpty()) {
+                    toast("先输入关键词")
+                    return@setPositiveButton
+                }
+                runTest(source, keyword)
+            }
+            .show()
+    }
+
+    private fun runTest(source: SourceEntity, keyword: String) {
+        toast("正在请求 ${source.name} …")
+        lifecycleScope.launch {
+            val outcome = runCatching { SourceEngine().search(source.toSource(), keyword) }
+            outcome.fold(
+                onSuccess = { hits ->
+                    if (hits.isEmpty()) {
+                        AlertDialog.Builder(this@SourceManagerActivity)
+                            .setTitle("返回 0 条")
+                            .setMessage("请求成功但没解析出书名，检查 searchUrl 与列表 / 书名规则。")
+                            .setPositiveButton("知道了", null)
+                            .show()
+                    } else {
+                        val sample = hits.take(5).joinToString("\n") { hit ->
+                            "· ${hit.title}" + if (hit.author.isBlank()) "" else " / ${hit.author}"
+                        }
+                        AlertDialog.Builder(this@SourceManagerActivity)
+                            .setTitle("返回 ${hits.size} 条")
+                            .setMessage(sample)
+                            .setPositiveButton("知道了", null)
+                            .show()
+                    }
+                },
+                onFailure = { error ->
+                    AlertDialog.Builder(this@SourceManagerActivity)
+                        .setTitle("测试失败")
+                        .setMessage(error.message ?: error.javaClass.simpleName)
+                        .setPositiveButton("知道了", null)
+                        .show()
+                }
+            )
+        }
     }
 
     private fun confirmDelete(source: SourceEntity) {
@@ -180,5 +271,9 @@ class SourceManagerActivity : AppCompatActivity() {
 
     private fun toast(text: String) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+
+    companion object {
+        private const val DEFAULT_TEST_KEYWORD = "斗破苍穹"
     }
 }

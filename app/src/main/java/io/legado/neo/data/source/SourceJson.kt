@@ -55,6 +55,10 @@ object SourceJson {
             contentRule = str(content, "content").ifEmpty { "id.content@html" },
             infoIntroRule = str(info, "intro"),
             infoCoverRule = str(info, "coverUrl"),
+            charset = str(root, "charset"),
+            header = str(root, "header")
+                .ifEmpty { obj(root, "header")?.toString().orEmpty() }
+                .ifEmpty { str(root, "headers") },
             group = str(root, "bookSourceGroup")
         )
     }
