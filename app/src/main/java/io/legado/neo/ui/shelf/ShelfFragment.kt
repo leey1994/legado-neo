@@ -15,6 +15,7 @@ import com.google.android.material.chip.ChipGroup
 import io.legado.neo.R
 import io.legado.neo.data.NeoApp
 import io.legado.neo.ui.detail.BookDetailActivity
+import io.legado.neo.ui.search.SearchActivity
 import io.legado.neo.widget.OptionSheet
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -51,7 +52,7 @@ class ShelfFragment : Fragment() {
 
         view.findViewById<View>(R.id.btn_more).setOnClickListener { showShelfMenu() }
         view.findViewById<View>(R.id.btn_search).setOnClickListener {
-            toast(getString(R.string.action_search))
+            startActivity(Intent(requireContext(), SearchActivity::class.java))
         }
 
         groups.setOnCheckedStateChangeListener { _, checkedIds ->
