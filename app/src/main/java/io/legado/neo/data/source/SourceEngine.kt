@@ -19,13 +19,17 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
     suspend fun search(source: BookSource, keyword: String, page: Int = 1): List<SearchHit> =
         withContext(Dispatchers.IO) {
             val url = buildSearchUrl(source, keyword, page) ?: return@withContext emptyList()
+            val env = envOf(source, baseUrl = source.baseUrl, key = keyword, page = page)
             val fetched = fetch(url, source)
             RuleParser.queryAny(fetched.root(), source.searchListRule).map { item ->
                 SearchHit(
-                    title = RuleParser.value(item, source.searchNameRule).trim(),
-                    author = RuleParser.value(item, source.searchAuthorRule).trim(),
-                    bookUrl = resolve(source.baseUrl, RuleParser.value(item, source.searchUrlRule)),
-                    cover = resolve(source.baseUrl, RuleParser.value(item, source.searchCoverRule)),
+                    title = RuleParser.value(item, source.searchNameRule, env).trim(),
+                    author = RuleParser.value(item, source.searchAuthorRule, env).trim(),
+                    bookUrl = resolve(source.baseUrl, RuleParser.value(item, source.searchUrlRule, env)),
+                    cover = resolve(
+                        source.baseUrl,
+                        RuleParser.value(item, source.searchCoverRule, env)
+                    ),
                     source = source.name,
                     sourceUrl = source.baseUrl.trimEnd('/')
                 )
@@ -41,10 +45,11 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
             runCatching {
                 val page = fetch(bookUrl, source)
                 val root = page.root()
+                val env = envOf(source, baseUrl = bookUrl)
                 val intro = if (source.infoIntroRule.isEmpty()) "" else
-                    RuleParser.value(root, source.infoIntroRule).trim()
+                    RuleParser.value(root, source.infoIntroRule, env).trim()
                 val cover = if (source.infoCoverRule.isEmpty()) "" else
-                    resolve(source.baseUrl, RuleParser.value(root, source.infoCoverRule))
+                    resolve(source.baseUrl, RuleParser.value(root, source.infoCoverRule, env))
                 if (intro.isEmpty() && cover.isEmpty()) null else BookInfo(intro, cover)
             }.getOrNull()
         }
@@ -53,10 +58,12 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
         withContext(Dispatchers.IO) {
             val page = fetch(bookUrl, source)
             val root = page.root()
+            val env = envOf(source, baseUrl = bookUrl)
             RuleParser.queryAny(root, source.tocListRule).map { item ->
                 ChapterDraft(
-                    title = RuleParser.value(item, source.tocTitleRule).trim().ifEmpty { "未命名章节" },
-                    url = resolve(bookUrl, RuleParser.value(item, source.tocUrlRule))
+                    title = RuleParser.value(item, source.tocTitleRule, env).trim()
+                        .ifEmpty { "未命名章节" },
+                    url = resolve(bookUrl, RuleParser.value(item, source.tocUrlRule, env))
                 )
             }.filter { it.url.isNotEmpty() }
         }
@@ -64,17 +71,19 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
     suspend fun content(source: BookSource, chapterUrl: String): String =
         withContext(Dispatchers.IO) {
             val page = fetch(chapterUrl, source)
-            val raw = RuleParser.value(page.root(), source.contentRule)
+            val env = envOf(source, baseUrl = chapterUrl)
+            val raw = RuleParser.value(page.root(), source.contentRule, env)
             val html = raw.ifEmpty { page.doc?.body()?.html().orEmpty() }
             toPlainText(html)
         }
 
     /**
-     * 拼接搜索地址：`%s` 按顺序填 关键字 → 页码。
+     * 拼接搜索地址：`{{}}` 先求值，`%s` 再按顺序填 关键字 → 页码。
      * 只有 1 个占位符的书源没有翻页，页码 > 1 直接返回 null（不浪费一次请求）。
      */
     fun buildSearchUrl(source: BookSource, keyword: String, page: Int): String? {
-        val template = source.searchUrl
+        val env = envOf(source, baseUrl = source.baseUrl, key = keyword, page = page)
+        val template = JsRuntime.interpolate(source.searchUrl, env)
         if (!template.contains("%s")) return template
 
         val slots = template.split("%s").size - 1
@@ -97,6 +106,21 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
         }
         return builder.toString()
     }
+
+    private fun envOf(
+        source: BookSource,
+        baseUrl: String = source.baseUrl,
+        key: String = "",
+        page: Int = 1,
+        result: String = ""
+    ): JsRuntime.Env = JsRuntime.Env(
+        baseUrl = baseUrl,
+        result = result,
+        key = key,
+        page = page,
+        sourceName = source.name,
+        sourceUrl = source.baseUrl
+    )
 
     private fun fetch(url: String, source: BookSource): Page {
         val builder = Request.Builder()
@@ -133,7 +157,8 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
 
     /**
      * 编码优先取书源的 charset，其次 Content-Type，最后用替换符密度猜 GBK。
-     * 有站点不报 Content-Encoding 却直接回 gzip 字节，先按魔数解包再解码。 */
+     * 有站点不报 Content-Encoding 却直接回 gzip 字节，先按魔数解包再解码。
+     */
     private fun decode(bytes: ByteArray, contentType: String, override: String): String {
         val body = gunzipIfNeeded(bytes)
         val preferred = override.trim()
@@ -171,7 +196,8 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
         val text = if (paragraphs.isNotEmpty()) {
             paragraphs.joinToString("\n") { it.text().trim() }
         } else {
-            doc.html().replace(Regex("(?i)<br\\s*/?>"), "\n").let { Jsoup.parse(it).text() }
+            doc.select("br").forEach { it.after("\n") }
+            doc.text()
         }
         return text.split("\n")
             .map { it.trim() }
