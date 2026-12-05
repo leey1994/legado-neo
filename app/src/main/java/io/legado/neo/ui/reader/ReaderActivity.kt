@@ -18,7 +18,6 @@ import io.legado.neo.data.source.BookSource
 import io.legado.neo.data.source.SourceEngine
 import io.legado.neo.data.toSource
 import io.legado.neo.databinding.ActivityReaderBinding
-import io.legado.neo.widget.OptionSheet
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
@@ -155,20 +154,20 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
-    /** 字号 / 行距变化：直接刷已创建的章节页。 */
+    /** 字号 / 行距 / 字体 / 段距变化：直接刷已创建的章节页。 */
     private fun applyTypography() {
         supportFragmentManager.fragments.forEach { fragment ->
             if (fragment is ChapterFragment) fragment.refreshStyle()
         }
     }
 
-    /** 语速变化：已初始化的引擎直接改，未初始化时 configureTts 会读取最新值。 */
+    /** 语速变化：已初始化的引擎直接改。 */
     private fun applySpeechRate() {
         if (tts == null) return
         runCatching { tts?.setSpeechRate(ReaderPrefs.speechRate(this)) }
     }
 
-    /** 预取后三章正文写库，切过去就不用等网络，也构成离线缓存的最小单元。 */
+    /** 预取后三章正文写库，切过去就不用等网络。 */
     private fun prefetch(from: Int) {
         if (chapters.isEmpty()) return
         val targets = ((from + 1)..(from + PREFETCH_AHEAD)).filter { it in chapters.indices }
@@ -200,18 +199,11 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun showToc() {
         if (chapters.isEmpty()) return
-        val items = chapters.map { chapter ->
-            OptionSheet.Item(
-                chapter.title,
-                sub = if (chapter.chapterIndex == binding.pager.currentItem) "当前章节" else null
-            ) { goTo(chapter.chapterIndex) }
-        }
-        OptionSheet.show(
+        TocSheet.show(
             this,
-            getString(R.string.reader_toc),
-            getString(R.string.reader_chapter_count, chapters.size),
-            items
-        )
+            chapters.map { it.title },
+            binding.pager.currentItem
+        ) { index -> goTo(index) }
     }
 
     private fun goTo(position: Int) {
