@@ -30,7 +30,7 @@ import kotlin.math.abs
  * - 横向：左右 1/3 切章、中间切控制层；纵向：上下 1/3 切章
  * - 章节正文、目录、进度全部来自 Room
  * - 章内偏移、TTS 朗读（可调语速、跨章续读）、后三章预缓存
- * - 音量键翻章、阅读中常亮
+ * - 音量键翻章、阅读中常亮、进度条拖动时预览章节名
  */
 class ReaderActivity : AppCompatActivity() {
 
@@ -80,15 +80,26 @@ class ReaderActivity : AppCompatActivity() {
             }
         }
         binding.btnTts.setOnClickListener { toggleTts() }
+
+        // 拖动时只预览章节名与页码，松手才真跳：边拖边跳会连发多次抓取请求
         binding.seekProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser && progress != binding.pager.currentItem) {
-                    binding.pager.setCurrentItem(progress, true)
-                }
+                if (!fromUser || chapters.isEmpty()) return
+                binding.labelProgress.text = "${progress + 1}/${chapters.size}"
+                binding.readerChapter.text =
+                    chapters.getOrNull(progress)?.title?.let { "$it（松手跳转）" } ?: ""
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                val target = seekBar?.progress ?: return
+                if (target != binding.pager.currentItem) {
+                    binding.pager.setCurrentItem(target, true)
+                } else {
+                    updateChapterLabel(target)
+                }
+            }
         })
 
         load(explicit)
