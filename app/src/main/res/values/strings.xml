@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Legado Neo</string>
+
+    <string name="tab_shelf">书架</string>
+    <string name="tab_discover">发现</string>
+    <string name="tab_subs">订阅</string>
+    <string name="tab_me">我的</string>
+
+    <string name="brand">Legado Neo</string>
+    <string name="shelf_search_hint">搜索书架、作者或标签</string>
+    <string name="shelf_all_books">全部书籍</string>
+    <string name="shelf_all_books_n">全部书籍 · %1$d 本</string>
+    <string name="shelf_empty_title">书架是空的</string>
+    <string name="shelf_empty_desc">从书源搜索，或导入本地 TXT / EPUB</string>
+    <string name="shelf_action_add">添加第一本书</string>
+    <string name="shelf_loading">正在加载书架…</string>
+    <string name="filter_in_progress">在读</string>
+    <string name="filter_unread">未读</string>
+    <string name="filter_done">已完成</string>
+    <string name="group_all">全部</string>
+    <string name="group_manage">分组管理</string>
+    <string name="action_sort">排序</string>
+    <string name="action_more">更多</string>
+    <string name="action_search">搜索</string>
+
+    <string name="cover_desc">%1$s，%2$s，进度 %3$d%%</string>
+    <string name="reading_progress">%1$d%%</string>
+
+    <string name="placeholder_developing">%1$s 页面正在迁移中</string>
+
+    <string name="opt_continue_reading">继续阅读</string>
+    <string name="opt_book_detail">书籍详情</string>
+    <string name="opt_toc">目录</string>
+    <string name="opt_update_toc">更新目录</string>
+    <string name="opt_cache_all">缓存全部</string>
+    <string name="opt_remove">移出书架</string>
+</resources>
