@@ -6,10 +6,12 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
+import java.io.ByteArrayInputStream
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.Charset
 import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
 
 /** 书源执行器：拉页 → 规则取数 → 纯文本。全部在 IO 线程。 */
 class SourceEngine(private val client: OkHttpClient = DEFAULT) {
@@ -129,8 +131,11 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
         return Page(Jsoup.parse(text, url), null)
     }
 
-    /** 编码优先取书源的 charset，其次 Content-Type，最后用替换符密度猜 GBK。 */
+    /**
+     * 编码优先取书源的 charset，其次 Content-Type，最后用替换符密度猜 GBK。
+     * 有站点不报 Content-Encoding 却直接回 gzip 字节，先按魔数解包再解码。 */
     private fun decode(bytes: ByteArray, contentType: String, override: String): String {
+        val body = gunzipIfNeeded(bytes)
         val preferred = override.trim()
         val declared = if (preferred.isNotEmpty()) {
             preferred
@@ -138,16 +143,24 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
             Regex("(?i)charset=([\\w-]+)").find(contentType)?.groupValues?.get(1)
         }
         if (declared != null) {
-            return runCatching { String(bytes, Charset.forName(declared)) }
-                .getOrElse { String(bytes, Charsets.UTF_8) }
+            return runCatching { String(body, Charset.forName(declared)) }
+                .getOrElse { String(body, Charsets.UTF_8) }
         }
-        val utf8 = String(bytes, Charsets.UTF_8)
+        val utf8 = String(body, Charsets.UTF_8)
         val broken = utf8.count { it == '\uFFFD' }
         return if (broken > 3) {
-            runCatching { String(bytes, Charset.forName("GBK")) }.getOrElse { utf8 }
+            runCatching { String(body, Charset.forName("GBK")) }.getOrElse { utf8 }
         } else {
             utf8
         }
+    }
+
+    private fun gunzipIfNeeded(bytes: ByteArray): ByteArray {
+        if (bytes.size < 2) return bytes
+        if (bytes[0] != 0x1F.toByte() || bytes[1] != 0x8B.toByte()) return bytes
+        return runCatching {
+            GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readBytes() }
+        }.getOrDefault(bytes)
     }
 
     private fun toPlainText(html: String): String {
