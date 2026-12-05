@@ -21,6 +21,8 @@ data class SourceEntity(
     val contentRule: String,
     val infoIntroRule: String = "",
     val infoCoverRule: String = "",
+    val charset: String = "",
+    val header: String = "",
     val enabled: Boolean = true
 )
 
@@ -39,6 +41,8 @@ fun SourceEntity.toSource(): BookSource = BookSource(
     contentRule = contentRule,
     infoIntroRule = infoIntroRule,
     infoCoverRule = infoCoverRule,
+    charset = charset,
+    header = header,
     group = groupName
 )
 
@@ -58,5 +62,7 @@ fun BookSource.toEntity(enabled: Boolean = true): SourceEntity = SourceEntity(
     contentRule = contentRule,
     infoIntroRule = infoIntroRule,
     infoCoverRule = infoCoverRule,
+    charset = charset,
+    header = header,
     enabled = enabled
 )

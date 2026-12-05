@@ -21,6 +21,9 @@ interface SourceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(sources: List<SourceEntity>)
 
+    @Query("UPDATE sources SET enabled = :enabled WHERE url = :url")
+    suspend fun updateEnabled(url: String, enabled: Boolean)
+
     @Query("DELETE FROM sources WHERE url = :url")
     suspend fun delete(url: String)
 

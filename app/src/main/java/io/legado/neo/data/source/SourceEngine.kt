@@ -17,7 +17,7 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
     suspend fun search(source: BookSource, keyword: String, page: Int = 1): List<SearchHit> =
         withContext(Dispatchers.IO) {
             val url = buildSearchUrl(source, keyword, page) ?: return@withContext emptyList()
-            val fetched = fetch(url)
+            val fetched = fetch(url, source)
             RuleParser.queryAny(fetched.root(), source.searchListRule).map { item ->
                 SearchHit(
                     title = RuleParser.value(item, source.searchNameRule).trim(),
@@ -37,7 +37,7 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
                 return@withContext null
             }
             runCatching {
-                val page = fetch(bookUrl)
+                val page = fetch(bookUrl, source)
                 val root = page.root()
                 val intro = if (source.infoIntroRule.isEmpty()) "" else
                     RuleParser.value(root, source.infoIntroRule).trim()
@@ -49,7 +49,7 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
 
     suspend fun toc(source: BookSource, bookUrl: String): List<ChapterDraft> =
         withContext(Dispatchers.IO) {
-            val page = fetch(bookUrl)
+            val page = fetch(bookUrl, source)
             val root = page.root()
             RuleParser.queryAny(root, source.tocListRule).map { item ->
                 ChapterDraft(
@@ -61,7 +61,7 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
 
     suspend fun content(source: BookSource, chapterUrl: String): String =
         withContext(Dispatchers.IO) {
-            val page = fetch(chapterUrl)
+            val page = fetch(chapterUrl, source)
             val raw = RuleParser.value(page.root(), source.contentRule)
             val html = raw.ifEmpty { page.doc?.body()?.html().orEmpty() }
             toPlainText(html)
@@ -96,13 +96,16 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
         return builder.toString()
     }
 
-    private fun fetch(url: String): Page {
-        val request = Request.Builder()
+    private fun fetch(url: String, source: BookSource): Page {
+        val builder = Request.Builder()
             .url(url)
             .header("User-Agent", UA)
             .header("Accept", "text/html,application/xhtml+xml,application/json")
-            .get()
-            .build()
+        // 站点自定义头（Referer 防盗链、Cookie、特制 UA 等）覆盖默认值
+        source.headers().forEach { (key, value) ->
+            runCatching { builder.header(key, value) }
+        }
+        val request = builder.get().build()
 
         val (bytes, contentType) = try {
             client.newCall(request).execute().use { response ->
@@ -116,7 +119,7 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
             throw SourceException("请求失败 · $url", e)
         }
 
-        val text = decode(bytes, contentType)
+        val text = decode(bytes, contentType, source.charset)
         val head = text.trimStart()
         val looksJson = contentType.contains("json", true) || head.startsWith("{") || head.startsWith("[")
         if (looksJson) {
@@ -126,9 +129,14 @@ class SourceEngine(private val client: OkHttpClient = DEFAULT) {
         return Page(Jsoup.parse(text, url), null)
     }
 
-    /** 先信 header，无法判断时用替换符密度启发式识别 GBK。 */
-    private fun decode(bytes: ByteArray, contentType: String): String {
-        val declared = Regex("(?i)charset=([\\w-]+)").find(contentType)?.groupValues?.get(1)
+    /** 编码优先取书源的 charset，其次 Content-Type，最后用替换符密度猜 GBK。 */
+    private fun decode(bytes: ByteArray, contentType: String, override: String): String {
+        val preferred = override.trim()
+        val declared = if (preferred.isNotEmpty()) {
+            preferred
+        } else {
+            Regex("(?i)charset=([\\w-]+)").find(contentType)?.groupValues?.get(1)
+        }
         if (declared != null) {
             return runCatching { String(bytes, Charset.forName(declared)) }
                 .getOrElse { String(bytes, Charsets.UTF_8) }

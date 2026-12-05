@@ -1,5 +1,7 @@
 package io.legado.neo.data.source
 
+import com.google.gson.JsonParser
+
 /** 书源定义：只用规则字符串，不依赖脚本引擎。 */
 data class BookSource(
     val name: String,
@@ -16,8 +18,43 @@ data class BookSource(
     val contentRule: String = "id.content@html",
     val infoIntroRule: String = "",
     val infoCoverRule: String = "",
+    val charset: String = "",
+    val header: String = "",
     val group: String = ""
-)
+) {
+    fun headers(): Map<String, String> = parseHeaders(header)
+}
+
+/**
+ * 解析 Legado 的 `header` 字段，两种写法都吃：
+ * - JSON：`{"User-Agent":"...","Referer":"..."}`
+ * - 行式：`User-Agent: ...` 换行再写一条
+ * 解析失败返回空表，只用默认 UA。
+ */
+fun parseHeaders(raw: String): Map<String, String> {
+    val text = raw.trim()
+    if (text.isEmpty()) return emptyMap()
+
+    if (text.startsWith("{")) {
+        return runCatching {
+            val obj = JsonParser.parseString(text).asJsonObject
+            obj.entrySet().mapNotNull { entry ->
+                val value = entry.value
+                if (value.isJsonPrimitive) entry.key to value.asString else null
+            }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    return text.split('\n', '\r', ';')
+        .mapNotNull { line ->
+            val separator = line.indexOfFirst { it == ':' || it == '=' }
+            if (separator <= 0) return@mapNotNull null
+            val key = line.substring(0, separator).trim()
+            val value = line.substring(separator + 1).trim()
+            if (key.isEmpty() || value.isEmpty()) null else key to value
+        }
+        .toMap()
+}
 
 data class SearchHit(
     val title: String,
