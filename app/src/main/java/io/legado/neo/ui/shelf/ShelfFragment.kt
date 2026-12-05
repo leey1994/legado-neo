@@ -1,6 +1,7 @@
 package io.legado.neo.ui.shelf
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -8,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -18,12 +20,15 @@ import com.google.android.material.chip.ChipGroup
 import io.legado.neo.R
 import io.legado.neo.data.BookSync
 import io.legado.neo.data.NeoApp
+import io.legado.neo.data.TxtImporter
 import io.legado.neo.ui.detail.BookDetailActivity
 import io.legado.neo.ui.reader.ReaderActivity
 import io.legado.neo.ui.search.SearchActivity
 import io.legado.neo.widget.OptionSheet
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 书架：分组 chips 由真实数据生成，3 列网格，长按出操作弹层。 */
 class ShelfFragment : Fragment() {
@@ -37,6 +42,10 @@ class ShelfFragment : Fragment() {
     private var currentGroup: String = GROUP_ALL
     private var renderedGroups: List<String> = emptyList()
     private var sortMode: SortMode = SortMode.RECENT
+
+    private val openTxt = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) importTxt(uri) }
 
     private val adapter = BookAdapter(
         onClick = { book -> openDetail(book) },
@@ -318,10 +327,42 @@ class ShelfFragment : Fragment() {
                 applyFilter(currentGroup)
                 toast("排序：${sortMode.label}")
             },
-            OptionSheet.Item("导入书架") { toast("本地导入待接入") },
+            OptionSheet.Item("导入书架", sub = "本地 TXT，整本入库可离线读") { openTxt.launch(
+                arrayOf("text/plain", "application/octet-stream", "*/*")
+            ) },
             OptionSheet.Item("查看日志") { toast("构建日志在 ci/last-build.log") }
         )
         OptionSheet.show(requireContext(), getString(R.string.action_more), null, items)
+    }
+
+    /** 本地 TXT：解析章节后整本入库，正文直接可读。 */
+    private fun importTxt(uri: Uri) {
+        toast("正在读取 TXT…")
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = requireContext()
+            val pair = runCatching {
+                withContext(Dispatchers.IO) { TxtImporter.read(ctx, uri) }
+            }.getOrNull()
+            if (pair == null) {
+                toast("读取失败")
+                return@launch
+            }
+            val (name, bytes) = pair
+            if (bytes.isEmpty()) {
+                toast("文件为空或超过 40MB")
+                return@launch
+            }
+            val imported = runCatching {
+                withContext(Dispatchers.IO) {
+                    TxtImporter.importInto(NeoApp.database(ctx), name, bytes)
+                }
+            }.getOrNull()
+            if (imported == null) {
+                toast("解析失败，确认是纯文本小说")
+                return@launch
+            }
+            toast("已导入《${imported.title}》${imported.chapters} 章")
+        }
     }
 
     private fun toast(text: String) {
