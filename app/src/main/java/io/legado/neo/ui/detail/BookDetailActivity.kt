@@ -265,7 +265,7 @@ class BookDetailActivity : AppCompatActivity() {
 
             // 搜到之后逐源拉一次目录，只取章数和末章标题：换源最怕选到个只有几章的残源
             binding.btnSource.text = "查目录中…"
-            val byUrl = sources.associateBy { it.url }
+            val byUrl = sources.associateBy { it.baseUrl }
             val pairs = coroutineScope {
                 candidates.map { hit ->
                     async {
