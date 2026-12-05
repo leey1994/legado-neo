@@ -10,9 +10,11 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import io.legado.neo.R
 import io.legado.neo.data.NeoApp
+import io.legado.neo.data.source.SourceEngine
+import io.legado.neo.data.source.SourceRegistry
 import kotlinx.coroutines.launch
 
-/** 单章阅读页：正文按需从 Room 读取，随 RecyclerView 回收。 */
+/** 单章阅读页：库里有正文就直接用，没有则按章节 url 抓取并回填。 */
 class ChapterFragment : Fragment() {
 
     private var textView: TextView? = null
@@ -35,8 +37,40 @@ class ChapterFragment : Fragment() {
         refreshStyle()
 
         viewLifecycleOwner.lifecycleScope.launch {
-            val chapter = NeoApp.database(requireContext()).chapterDao().get(bookId, chapterIndex)
-            textView?.text = chapter?.content ?: "本章暂无正文。"
+            val database = NeoApp.database(requireContext())
+            val chapter = database.chapterDao().get(bookId, chapterIndex)
+            if (chapter == null) {
+                textView?.text = "章节不存在。"
+                return@launch
+            }
+            if (chapter.content.isNotEmpty()) {
+                textView?.text = chapter.content
+                return@launch
+            }
+            val url = chapter.url
+            if (url.isEmpty()) {
+                textView?.text = "本章暂无正文。"
+                return@launch
+            }
+
+            textView?.text = "正在抓取正文…"
+            val source = SourceRegistry.byName(database.bookDao().get(bookId)?.sourceName)
+            if (source == null) {
+                textView?.text = "找不到对应的书源。"
+                return@launch
+            }
+            runCatching { SourceEngine().content(source, url) }
+                .onSuccess { content ->
+                    if (content.isBlank()) {
+                        textView?.text = "正文为空，可能书源规则已失效。"
+                    } else {
+                        database.chapterDao().updateContent(bookId, chapterIndex, content)
+                        textView?.text = content
+                    }
+                }
+                .onFailure { error ->
+                    textView?.text = "正文抓取失败：${error.message}"
+                }
         }
     }
 

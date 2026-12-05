@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 
-/** 章节正文。正文体量大，不参与书架查询，单独成表。 */
+/** 章节。content 为空时按 url 懒加载并回填。 */
 @Entity(
     tableName = "chapters",
     primaryKeys = ["bookId", "chapterIndex"],
@@ -22,5 +22,6 @@ data class ChapterEntity(
     val bookId: Long,
     val chapterIndex: Int,
     val title: String,
-    val content: String
+    val content: String,
+    val url: String = ""
 )

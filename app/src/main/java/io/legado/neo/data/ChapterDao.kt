@@ -26,4 +26,7 @@ interface ChapterDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(chapters: List<ChapterEntity>)
+
+    @Query("UPDATE chapters SET content = :content WHERE bookId = :bookId AND chapterIndex = :index")
+    suspend fun updateContent(bookId: Long, index: Int, content: String)
 }
