@@ -2,7 +2,7 @@ package io.legado.neo.ui.reader
 
 import android.content.Context
 
-/** 阅读器本地偏好：字号、行距、背景、语速、每本书的阅读进度。 */
+/** 阅读器本地偏好：字号、行距、背景、字体、段距、语速、每本书的阅读进度。 */
 object ReaderPrefs {
 
     private const val NAME = "neo_reader"
@@ -36,6 +36,21 @@ object ReaderPrefs {
         sp(context).edit().putInt("theme_index", value).apply()
     }
 
+    /** true = 衬线（宋体风），false = 系统无衬线。 */
+    fun serif(context: Context): Boolean = sp(context).getBoolean("serif", false)
+
+    fun saveSerif(context: Context, value: Boolean) {
+        sp(context).edit().putBoolean("serif", value).apply()
+    }
+
+    /** 段落间距：0 = 紧排，1 = 一个空行（默认），2 = 两个空行。 */
+    fun paragraphGap(context: Context): Int =
+        sp(context).getInt("paragraph_gap", GAP_DEFAULT).coerceIn(GAP_MIN, GAP_MAX)
+
+    fun saveParagraphGap(context: Context, value: Int) {
+        sp(context).edit().putInt("paragraph_gap", value.coerceIn(GAP_MIN, GAP_MAX)).apply()
+    }
+
     /** 朗读语速，0.7x – 2.0x，步长 0.05。 */
     fun speechRate(context: Context): Float =
         sp(context).getFloat("speech_rate", 1.0f).coerceIn(RATE_MIN, RATE_MAX)
@@ -48,4 +63,8 @@ object ReaderPrefs {
     const val RATE_MAX = 2.0f
     const val RATE_STEP = 0.05f
     const val RATE_STEPS = 26
+
+    const val GAP_MIN = 0
+    const val GAP_MAX = 2
+    const val GAP_DEFAULT = 1
 }

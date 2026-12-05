@@ -14,7 +14,7 @@ import android.util.AttributeSet
 import android.view.View
 import coil.Coil
 import coil.request.ImageRequest
-import coil.request.target
+import coil.target.Target
 import kotlin.math.max
 
 /**
@@ -83,22 +83,28 @@ class BookCoverView @JvmOverloads constructor(
             .data(url)
             .allowHardware(false)
             .crossfade(true)
-            .target(
-                onSuccess = { drawable ->
-                    if (coverUrl == url) {
-                        coverDrawable = drawable
-                        invalidate()
-                    }
-                },
-                onError = {
-                    if (coverUrl == url) {
-                        coverDrawable = null
-                        invalidate()
-                    }
-                }
-            )
+            .target(CoverTarget(url))
             .build()
         runCatching { Coil.imageLoader(context).enqueue(request) }
+    }
+
+    /** 只接受当前请求的 URL，避免列表复用串图。 */
+    private inner class CoverTarget(private val url: String) : Target {
+        override fun onStart(placeholder: Drawable?) = Unit
+
+        override fun onError(error: Drawable?) {
+            if (coverUrl == url) {
+                coverDrawable = null
+                invalidate()
+            }
+        }
+
+        override fun onSuccess(result: Drawable) {
+            if (coverUrl == url) {
+                coverDrawable = result
+                invalidate()
+            }
+        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

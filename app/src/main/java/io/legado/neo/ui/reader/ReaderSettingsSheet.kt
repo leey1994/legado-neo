@@ -2,6 +2,7 @@ package io.legado.neo.ui.reader
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -11,7 +12,7 @@ import android.widget.TextView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import io.legado.neo.R
 
-/** 阅读设置：字号、行距、朗读语速，拖动即时生效并持久化。 */
+/** 阅读设置：字号、行距、字体、段距、朗读语速，全部即时生效。 */
 object ReaderSettingsSheet {
 
     fun show(context: Context, onStyleChanged: () -> Unit) {
@@ -27,6 +28,7 @@ object ReaderSettingsSheet {
         root.addView(TextView(context).apply {
             text = "阅读设置"
             textSize = 18f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(context.getColor(R.color.neo_on_surface))
         })
 
@@ -36,6 +38,19 @@ object ReaderSettingsSheet {
             setTextColor(context.getColor(R.color.neo_on_surface_variant))
             setPadding(0, context.dp(4), 0, context.dp(12))
         })
+
+        root.addView(
+            segmentedRow(
+                context = context,
+                label = "字体",
+                options = listOf("无衬线", "衬线"),
+                selected = if (ReaderTheme.serif) 1 else 0,
+                onSelect = { index ->
+                    ReaderTheme.setSerif(context, index == 1)
+                    onStyleChanged()
+                }
+            )
+        )
 
         root.addView(
             sliderRow(
@@ -71,6 +86,21 @@ object ReaderSettingsSheet {
         root.addView(
             sliderRow(
                 context = context,
+                label = "段距",
+                min = ReaderPrefs.GAP_MIN,
+                max = ReaderPrefs.GAP_MAX,
+                progress = ReaderTheme.paragraphGap,
+                format = { listOf("紧排", "一空行", "两空行").getOrElse(it) { "一空行" } },
+                onValue = { value ->
+                    ReaderTheme.setParagraphGap(context, value)
+                    onStyleChanged()
+                }
+            )
+        )
+
+        root.addView(
+            sliderRow(
+                context = context,
                 label = "语速",
                 min = 0,
                 max = ReaderPrefs.RATE_STEPS,
@@ -84,7 +114,7 @@ object ReaderSettingsSheet {
         )
 
         root.addView(TextView(context).apply {
-            text = "语速仅对朗读生效；字体、翻页动画、段距将在下一版接入"
+            text = "字体与排版改动只作用于当前阅读器，不影响书架列表"
             textSize = 11.5f
             setTextColor(context.getColor(R.color.neo_on_surface_variant))
             setPadding(0, context.dp(14), 0, 0)
@@ -101,6 +131,66 @@ object ReaderSettingsSheet {
     fun rateToProgress(rate: Float): Int =
         (((rate - ReaderPrefs.RATE_MIN) / ReaderPrefs.RATE_STEP).toInt())
             .coerceIn(0, ReaderPrefs.RATE_STEPS)
+
+    /** 两档胶囊切换。 */
+    private fun segmentedRow(
+        context: Context,
+        label: String,
+        options: List<String>,
+        selected: Int,
+        onSelect: (Int) -> Unit
+    ): View {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, context.dp(8), 0, context.dp(8))
+        }
+
+        row.addView(TextView(context).apply {
+            text = label
+            textSize = 13.5f
+            setTextColor(context.getColor(R.color.neo_on_surface))
+        })
+        row.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+
+        options.forEachIndexed { index, option ->
+            val chip = TextView(context).apply {
+                text = option
+                textSize = 12.5f
+                gravity = Gravity.CENTER
+                setPadding(context.dp(14), context.dp(6), context.dp(14), context.dp(6))
+            }
+
+            fun paint(isSelected: Boolean) {
+                chip.setTextColor(
+                    context.getColor(
+                        if (isSelected) R.color.neo_on_primary else R.color.neo_on_surface_variant
+                    )
+                )
+                chip.background = GradientDrawable().apply {
+                    cornerRadius = context.dp(18).toFloat()
+                    setColor(
+                        context.getColor(
+                            if (isSelected) R.color.neo_primary else R.color.neo_surface_sunken
+                        )
+                    )
+                }
+            }
+
+            paint(index == selected)
+            chip.setOnClickListener {
+                onSelect(index)
+                options.indices.forEach { i -> }
+            }
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { if (index > 0) marginStart = context.dp(8) }
+            row.addView(chip, params)
+        }
+
+        return row
+    }
 
     private fun sliderRow(
         context: Context,

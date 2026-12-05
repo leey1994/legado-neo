@@ -14,7 +14,8 @@ data class Book(
     val intro: String,
     val chapterCount: Int,
     val lastChapter: Int = 0,
-    val coverUrl: String = ""
+    val coverUrl: String = "",
+    val sourceName: String = ""
 )
 
 fun BookEntity.toBook(): Book = Book(
@@ -28,7 +29,8 @@ fun BookEntity.toBook(): Book = Book(
     intro = intro,
     chapterCount = chapterCount,
     lastChapter = lastChapter,
-    coverUrl = coverUrl
+    coverUrl = coverUrl,
+    sourceName = sourceName
 )
 
 /** 过渡期示例数据，仅用于首次启动向 Room 播种子；接入完整书源库后删除。 */

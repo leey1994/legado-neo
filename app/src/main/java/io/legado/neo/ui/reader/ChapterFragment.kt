@@ -26,6 +26,7 @@ class ChapterFragment : Fragment() {
     private var bookId: Long = 0L
     private var chapterIndex: Int = 0
 
+    private var rawContent: String = ""
     private var pendingOffset = 0
     private val handler = Handler(Looper.getMainLooper())
     private val saveTask = Runnable { persistOffset() }
@@ -101,10 +102,36 @@ class ChapterFragment : Fragment() {
     }
 
     private fun show(content: String) {
-        val text = textView ?: return
-        text.text = content
+        rawContent = content
+        render()
         pendingOffset = 0
         restoreOffset()
+    }
+
+    /** 按当前字体 / 段距重排正文。 */
+    private fun render() {
+        val text = textView ?: return
+        if (rawContent.isEmpty()) return
+        val layout = text.layout
+        val anchor = if (layout != null && text.text.isNotEmpty()) {
+            layout.getLineStart(layout.getLineForVertical(scrollView?.scrollY ?: 0))
+        } else {
+            pendingOffset
+        }
+
+        text.text = ReaderTheme.formatBody(rawContent)
+        text.typeface = ReaderTheme.typeface
+        text.setTextColor(Color.parseColor(ReaderTheme.current.ink))
+        text.textSize = ReaderTheme.fontSizeSp.toFloat()
+        text.setLineSpacing(0f, ReaderTheme.lineSpacing)
+
+        val anchorOffset = anchor.coerceIn(0, text.text.length)
+        text.post {
+            val current = text.layout ?: return@post
+            val line = current.getLineForOffset(anchorOffset)
+            scrollView?.scrollTo(0, current.getLineTop(line))
+        }
+        pendingOffset = anchorOffset
     }
 
     /** 只在“上次读到本章”时恢复位置，避免跳章后莫名滚到中间。 */
@@ -154,7 +181,7 @@ class ChapterFragment : Fragment() {
         super.onDestroyView()
     }
 
-    /** 字号、行距、背景变化时由 Activity 调用，不重建页面。 */
+    /** 字号、行距、字体、段距、背景变化时由 Activity 调用，不重建页面。 */
     fun refreshStyle() {
         val theme = ReaderTheme.current
         view?.setBackgroundColor(Color.parseColor(theme.bg))
@@ -162,7 +189,9 @@ class ChapterFragment : Fragment() {
             text.setTextColor(Color.parseColor(theme.ink))
             text.textSize = ReaderTheme.fontSizeSp.toFloat()
             text.setLineSpacing(0f, ReaderTheme.lineSpacing)
+            text.typeface = ReaderTheme.typeface
         }
+        if (rawContent.isNotEmpty()) render()
     }
 
     companion object {

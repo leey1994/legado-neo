@@ -1,9 +1,10 @@
 package io.legado.neo.ui.reader
 
 import android.content.Context
+import android.graphics.Typeface
 import kotlin.math.roundToInt
 
-/** 阅读器四套背景 + 字号行距，与原型 BG 严格一致。 */
+/** 阅读器：四套背景 + 字号 / 行距 / 字体 / 段距。 */
 object ReaderTheme {
 
     data class Theme(
@@ -34,12 +35,23 @@ object ReaderTheme {
     var lineSpacing: Float = 1.85f
         private set
 
+    var serif: Boolean = false
+        private set
+
+    /** 段间空行数：0 紧排 / 1 一空行 / 2 两空行。 */
+    var paragraphGap: Int = ReaderPrefs.GAP_DEFAULT
+        private set
+
     val current: Theme get() = themes[index]
+
+    val typeface: Typeface get() = if (serif) Typeface.SERIF else Typeface.SANS_SERIF
 
     fun load(context: Context) {
         index = ReaderPrefs.themeIndex(context).coerceIn(0, themes.size - 1)
         fontSizeSp = ReaderPrefs.fontSize(context).coerceIn(FONT_MIN, FONT_MAX)
         lineSpacing = ReaderPrefs.lineSpacing(context).coerceIn(LINE_MIN, LINE_MAX)
+        serif = ReaderPrefs.serif(context)
+        paragraphGap = ReaderPrefs.paragraphGap(context)
     }
 
     fun next(context: Context): Theme {
@@ -56,6 +68,22 @@ object ReaderTheme {
     fun setLineSpacing(context: Context, value: Float) {
         lineSpacing = value.coerceIn(LINE_MIN, LINE_MAX)
         ReaderPrefs.saveLineSpacing(context, lineSpacing)
+    }
+
+    fun setSerif(context: Context, value: Boolean) {
+        serif = value
+        ReaderPrefs.saveSerif(context, value)
+    }
+
+    fun setParagraphGap(context: Context, value: Int) {
+        paragraphGap = value.coerceIn(ReaderPrefs.GAP_MIN, ReaderPrefs.GAP_MAX)
+        ReaderPrefs.saveParagraphGap(context, paragraphGap)
+    }
+
+    /** 段距渲染：把段落分隔符换成 gap+1 个换行。 */
+    fun formatBody(raw: String): String {
+        if (raw.isEmpty() || paragraphGap == ReaderPrefs.GAP_DEFAULT) return raw
+        return raw.replace("\n\n", "\n".repeat(paragraphGap + 1))
     }
 
     /** 行距滑杆 0..20 映射到 1.40..2.40。 */
