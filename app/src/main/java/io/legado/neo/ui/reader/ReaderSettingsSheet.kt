@@ -12,7 +12,7 @@ import android.widget.TextView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import io.legado.neo.R
 
-/** 阅读设置：字体、字号、行距、段距、朗读语速，全部即时生效。 */
+/** 阅读设置：翻页方向、字体、字号、行距、段距、朗读语速，全部即时生效。 */
 object ReaderSettingsSheet {
 
     fun show(context: Context, onStyleChanged: () -> Unit) {
@@ -38,6 +38,19 @@ object ReaderSettingsSheet {
             setTextColor(context.getColor(R.color.neo_on_surface_variant))
             setPadding(0, context.dp(4), 0, context.dp(12))
         })
+
+        root.addView(
+            segmentedRow(
+                context = context,
+                label = "翻页",
+                options = listOf("左右翻章", "上下滑动"),
+                selected = ReaderPrefs.pageMode(context),
+                onSelect = { index ->
+                    ReaderPrefs.savePageMode(context, index)
+                    onStyleChanged()
+                }
+            )
+        )
 
         root.addView(
             segmentedRow(

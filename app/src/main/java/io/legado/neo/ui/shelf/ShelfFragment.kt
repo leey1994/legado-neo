@@ -17,6 +17,7 @@ import io.legado.neo.R
 import io.legado.neo.data.BookSync
 import io.legado.neo.data.NeoApp
 import io.legado.neo.ui.detail.BookDetailActivity
+import io.legado.neo.ui.reader.ReaderActivity
 import io.legado.neo.ui.search.SearchActivity
 import io.legado.neo.widget.OptionSheet
 import kotlinx.coroutines.flow.map
@@ -135,9 +136,18 @@ class ShelfFragment : Fragment() {
         )
     }
 
+    /** 继续阅读跳回上次读到的章，而不是先进详情页。 */
+    private fun openReader(book: Book) {
+        startActivity(
+            Intent(requireContext(), ReaderActivity::class.java)
+                .putExtra(ReaderActivity.EXTRA_BOOK_ID, book.id)
+                .putExtra(ReaderActivity.EXTRA_CHAPTER, book.lastChapter)
+        )
+    }
+
     private fun showBookSheet(book: Book) {
         val items = listOf(
-            OptionSheet.Item(getString(R.string.opt_continue_reading)) { openDetail(book) },
+            OptionSheet.Item(getString(R.string.opt_continue_reading)) { openReader(book) },
             OptionSheet.Item(getString(R.string.opt_book_detail)) { openDetail(book) },
             OptionSheet.Item(
                 getString(R.string.opt_toc),
