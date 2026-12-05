@@ -12,8 +12,8 @@ android {
         applicationId = "io.legado.neo"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.2.0-alpha02"
+        versionCode = 4
+        versionName = "0.2.0-alpha03"
         resourceConfigurations += listOf("zh", "zh-rCN", "en")
         vectorDrawables.useSupportLibrary = true
     }
@@ -64,7 +64,15 @@ android {
     }
 
     packaging {
-        resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/DEPENDENCIES")
+        resources.excludes += setOf(
+            "META-INF/*.kotlin_module",
+            "META-INF/DEPENDENCIES",
+            "META-INF/LICENSE",
+            "META-INF/LICENSE.txt",
+            "META-INF/NOTICE",
+            "META-INF/NOTICE.txt",
+            "META-INF/MANIFEST.MF"
+        )
     }
 }
 
@@ -87,10 +95,13 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.gson)
     implementation(libs.coil)
+    // 书源规则里的 @js: / {{ }} 需要 JS 引擎；Rhino 纯 Java、可解释执行
+    implementation("org.mozilla:rhino:1.7.14")
 
     testImplementation(libs.junit4)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp)
     testImplementation(libs.jsoup)
     testImplementation(libs.gson)
+    testImplementation("org.mozilla:rhino:1.7.14")
 }
