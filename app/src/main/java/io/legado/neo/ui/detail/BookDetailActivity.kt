@@ -27,13 +27,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** 书籍详情：hero + 简介 + 目录前四章 + 完整目录 + 真实换源（附候选章数）+ 整本缓存。 */
+/** 书籍详情：hero + 简介 + 目录前四章 + 完整目录 + 更新目录 + 真实换源（附候选章数）+ 整本缓存。 */
 class BookDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityBookDetailBinding
     private var book: Book? = null
     private val engine = SourceEngine()
     private var caching = false
+    private var updating = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +43,7 @@ class BookDetailActivity : AppCompatActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
         binding.btnSource.setOnClickListener { searchOtherSources() }
+        binding.btnUpdate.setOnClickListener { updateToc() }
         binding.btnCache.setOnClickListener { toggleCacheAll() }
         load()
     }
@@ -80,6 +82,7 @@ class BookDetailActivity : AppCompatActivity() {
             binding.btnCache.text = "缓存全部章节"
             binding.btnCache.isEnabled = true
         }
+        if (!updating) restoreUpdateButton()
 
         binding.btnRead.setOnClickListener { openReader(ui.lastChapter) }
         binding.btnRead.text = if (ui.lastChapter > 0) {
@@ -162,6 +165,95 @@ class BookDetailActivity : AppCompatActivity() {
                 .putExtra(ReaderActivity.EXTRA_BOOK_ID, current.id)
                 .putExtra(ReaderActivity.EXTRA_CHAPTER, chapter)
         )
+    }
+
+    // ---- 更新目录 ----
+
+    /** 拉一次最新目录，按 URL 做增量合并：已缓存的正文不丢，章号重排。 */
+    private fun updateToc() {
+        val current = book ?: return
+        if (updating) return
+        updating = true
+        binding.btnUpdate.isEnabled = false
+        binding.btnUpdate.text = "检查更新…"
+
+        lifecycleScope.launch {
+            val database = NeoApp.database(this@BookDetailActivity)
+
+            fun done(text: String) {
+                updating = false
+                restoreUpdateButton()
+                toast(text)
+            }
+
+            val source: BookSource? = database.sourceDao().enabled()
+                .firstOrNull { it.name == current.sourceName }?.toSource()
+            if (source == null) {
+                done("找不到书源，无法更新目录")
+                return@launch
+            }
+            val bookUrl = current.bookUrl
+            if (bookUrl.isBlank()) {
+                done("这本书没有目录地址，试试换源")
+                return@launch
+            }
+
+            val latest = runCatching { engine.toc(source, bookUrl) }.getOrNull()
+            if (latest.isNullOrEmpty()) {
+                done("目录抓取失败，稍后再试")
+                return@launch
+            }
+
+            val old = database.chapterDao().all(current.id)
+            val cached = old.filter { it.url.isNotBlank() }
+                .associate { it.url to it.content }
+            val oldUrls = cached.keys
+            val added = latest.count { it.url !in oldUrls }
+            val removed = oldUrls.count { url -> latest.none { it.url == url } }
+
+            if (added == 0 && removed == 0) {
+                database.bookDao().updateSource(
+                    current.id, current.sourceName, latest.size, current.coverUrl, bookUrl,
+                    System.currentTimeMillis()
+                )
+                done("已是最新，共 ${latest.size} 章")
+                return@launch
+            }
+
+            database.chapterDao().deleteByBook(current.id)
+            database.chapterDao().upsertAll(
+                latest.mapIndexed { index, chapter ->
+                    ChapterEntity(
+                        bookId = current.id,
+                        chapterIndex = index,
+                        title = chapter.title,
+                        content = cached[chapter.url].orEmpty(),
+                        url = chapter.url
+                    )
+                }
+            )
+
+            val keep = current.lastChapter.coerceIn(0, latest.size - 1)
+            database.bookDao().updateSource(
+                current.id, current.sourceName, latest.size, current.coverUrl, bookUrl,
+                System.currentTimeMillis()
+            )
+            database.bookDao().updateReadingState(
+                current.id, keep, current.progress, 0, System.currentTimeMillis()
+            )
+
+            val parts = ArrayList<String>()
+            if (added > 0) parts += "新增 $added 章"
+            if (removed > 0) parts += "下架 $removed 章"
+            val suffix = if (parts.isEmpty()) "共 ${latest.size} 章" else parts.joinToString("，")
+            done("更新完成：$suffix")
+            load()
+        }
+    }
+
+    private fun restoreUpdateButton() {
+        binding.btnUpdate.isEnabled = true
+        binding.btnUpdate.text = "更新目录"
     }
 
     // ---- 整本缓存 ----
