@@ -114,6 +114,16 @@
                 android:text="@string/detail_source" />
         </LinearLayout>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_update"
+            style="@style/Widget.Neo.Button.Ghost"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_2"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="更新目录" />
+
         <TextView
             style="@style/Neo.Text.Headline"
             android:layout_width="match_parent"
